@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CandidatoReclutamiento;
+use App\Services\ExtraccionLeads;
 use App\Services\GestionCandidatos;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -761,6 +762,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                 'pendiente' => in_array($this->ll['tipificacion'] ?? '', GestionCandidatos::VOLVER_A_LLAMAR, true),
             ] : null,
             'historial' => $actual ? $servicio->historial($actual->id) : [],
+            'archivosWhatsapp' => $actual ? app(ExtraccionLeads::class)->archivosDe($actual->id) : [],
             'actual' => $actual ? [
                 'intentos' => (int) $actual->intentos_contacto,
                 'ultimoContacto' => $actual->ultimo_contacto_at?->copy()->timezone('America/Lima')->format('d/m/Y H:i'),
@@ -910,7 +912,12 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                 <span class="gc-avatar gc-av-{{ $fila['etapa'] }}" aria-hidden="true">{{ Str::upper(Str::substr((string) $c->nombres, 0, 1).Str::substr((string) $c->apellidos, 0, 1)) ?: '?' }}</span>
 
                 <span class="min-w-0">
-                    <span class="block truncate text-sm font-semibold text-slate-900">{{ $c->nombreCompleto() ?: 'Sin nombre' }}</span>
+                    <span class="flex min-w-0 items-center gap-1.5">
+                        <span class="truncate text-sm font-semibold text-slate-900">{{ $c->nombreCompleto() ?: 'Sin nombre' }}</span>
+                        @if ($c->fuente === ExtraccionLeads::FUENTE)
+                            <span class="badge badge-green shrink-0">WhatsApp</span>
+                        @endif
+                    </span>
                     <span class="block truncate text-xs text-slate-500">{{ collect([$c->dni_ce ? 'DNI '.$c->dni_ce : null, $c->numero_celular, $c->distrito])->filter()->implode(' · ') ?: 'Sin datos de contacto' }}</span>
                 </span>
 
@@ -1023,6 +1030,9 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                                             <x-forms.field label="Hora (opcional)" name="ll.volver_a_llamar_hora" type="time" />
                                         </div>
                                     @endif
+                                    @if (($ll['tipificacion'] ?? '') === 'SIN CONTACTO')
+                                        <p class="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600 sm:col-span-2"><strong>Sin contacto cierra la gestión:</strong> el candidato queda en «No continúan» y ya no se pedirá volver a llamarlo.</p>
+                                    @endif
                                     <x-forms.textarea label="Nota (opcional)" name="ll.nota" :span="true" :rows="2" />
                                 </div>
                                 @if ($llamadaAviso !== '')
@@ -1030,9 +1040,6 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                                 @endif
                                 <div class="mt-3 flex gap-2">
                                     <button type="button" wire:click="guardarLlamada" wire:loading.attr="disabled" wire:target="guardarLlamada" class="gc-btn gc-btn-primary">
-                                    @if (($ll['tipificacion'] ?? '') === 'SIN CONTACTO')
-                                        <p class="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600 sm:col-span-2"><strong>Sin contacto cierra la gestión:</strong> el candidato queda en «No continúan» y ya no se pedirá volver a llamarlo.</p>
-                                    @endif
                                         <span wire:loading.remove wire:target="guardarLlamada">Guardar llamada</span>
                                         <span wire:loading wire:target="guardarLlamada">Guardando…</span>
                                     </button>
@@ -1121,6 +1128,31 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                             </x-forms.section>
                         </fieldset>
                     </fieldset>
+
+                    @if ($candidatoId && $d['archivosWhatsapp'])
+                        <section aria-label="Archivos de WhatsApp">
+                            <h3 class="form-section-title mb-3">Archivos de WhatsApp</h3>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                @foreach ($d['archivosWhatsapp'] as $archivo)
+                                    <a href="{{ route('registro-ingresos.documento', $archivo['id']) }}" target="_blank" rel="noopener" wire:key="wa-doc-{{ $archivo['id'] }}" class="gc-archivo">
+                                        @if ($archivo['esImagen'])
+                                            <svg class="h-5 w-5 shrink-0 text-emerald-600" viewBox="0 0 16 16" fill="currentColor" aria-label="Imagen" role="img">
+                                                <path d="M.002 3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2zm1 9v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062zm5-6.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0"/>
+                                            </svg>
+                                        @else
+                                            <svg class="h-5 w-5 shrink-0 text-primary" viewBox="0 0 16 16" fill="currentColor" aria-label="Documento" role="img">
+                                                <path d="M9.293 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.707A1 1 0 0 0 13.707 4L10 .293A1 1 0 0 0 9.293 0M9.5 3.5v-2l3 3h-2a1 1 0 0 1-1-1M5.057 6h5.886L11 8h-.5c-.18-1.096-.356-1.192-1.694-1.235l-.298-.01v5.09c0 .47.1.582.903.655v.5H6.59v-.5c.799-.073.898-.184.898-.654V6.755l-.293.01C5.856 6.808 5.68 6.905 5.5 8H5z"/>
+                                            </svg>
+                                        @endif
+                                        <span class="min-w-0">
+                                            <span class="block font-semibold text-slate-800">{{ $archivo['titulo'] }}</span>
+                                            <span class="block truncate text-xs text-slate-500">{{ $archivo['nombre'] }} · {{ $archivo['tamano'] }}</span>
+                                        </span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </section>
+                    @endif
 
                     @if ($candidatoId)
                         <section aria-label="Historial">

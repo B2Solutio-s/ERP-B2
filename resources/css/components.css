@@ -1178,4 +1178,26 @@
     .gc-atencion-item {
         @apply flex items-center gap-3 rounded-xl bg-white px-3 py-2 text-left shadow-sm ring-1 ring-amber-100 transition hover:ring-2 hover:ring-amber-300;
     }
+
+    /* Extracción de leads (WhatsApp) */
+    .el-progreso {
+        @apply flex items-start gap-3 rounded-xl bg-primary/5 p-4 ring-1 ring-primary/15;
+    }
+
+    .el-qr {
+        @apply flex flex-col items-center gap-5 rounded-xl bg-white p-4 ring-1 ring-slate-200 sm:flex-row sm:items-start;
+    }
+
+    .el-modal {
+        @apply fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4;
+    }
+
+    .el-modal-panel {
+        @apply flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl;
+    }
+
+    /* Archivos de WhatsApp en el registro del candidato */
+    .gc-archivo {
+        @apply flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200 transition hover:bg-white hover:ring-primary/40;
+    }
 }

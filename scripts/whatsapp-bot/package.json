@@ -1,0 +1,10 @@
+{
+  "name": "erp-b2-whatsapp-bot",
+  "private": true,
+  "description": "Bot de extracción de leads del WhatsApp Business de RRHH (ver servicio.mjs)",
+  "type": "module",
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "whatsapp-web.js": "1.34.8"
+  }
+}
