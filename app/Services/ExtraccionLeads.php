@@ -186,8 +186,10 @@ class ExtraccionLeads
     private function importarLead(array $lead, array $trabajadores, WhatsappExtraccion $extraccion): array
     {
         $celular = $this->celular((string) ($lead['numero'] ?? ''));
+        $usuario = $this->usuario((string) ($lead['usuario'] ?? ''));
         $fila = [
             'celular' => $celular,
+            'usuario' => $usuario,
             'perfil' => Str::limit((string) ($lead['nombre_perfil'] ?? ''), 60, ''),
             'mensajes' => count($lead['mensajes'] ?? []),
             'archivos' => count($this->archivosValidos($lead, $extraccion)),
@@ -195,15 +197,17 @@ class ExtraccionLeads
             'candidato_id' => null,
         ];
 
-        if ($celular === '') {
+        // Sin número visible se usa el nombre de usuario (@…), como ya se registra a mano en «Celular o usuario».
+        if ($celular === '' && $usuario === '') {
             return $fila + ['resultado' => 'sin_numero'];
         }
 
-        if (in_array($this->clave($celular), $trabajadores, true)) {
+        if ($celular !== '' && in_array($this->clave($celular), $trabajadores, true)) {
             return $fila + ['resultado' => 'trabajador'];
         }
 
-        $candidato = $this->buscarPorCelular($celular);
+        $candidato = ($celular !== '' ? $this->buscarPorCelular($celular) : null)
+            ?? ($usuario !== '' ? $this->buscarPorUsuario($usuario) : null);
         $resultado = $candidato ? 'existente' : 'nuevo';
 
         if (! $candidato) {
@@ -212,9 +216,12 @@ class ExtraccionLeads
             $payload = $servicio->payload([
                 'fecha_gestion' => $primer->toDateString(),
                 'numero_celular' => $celular,
+                'usuario_whatsapp' => $usuario,
                 'observaciones' => $this->observaciones($lead, $primer, count($this->archivosValidos($lead, $extraccion))),
             ]);
             $candidato = CandidatoReclutamiento::create($payload + ['fuente' => self::FUENTE]);
+        } else {
+            $this->completarContacto($candidato, $celular, $usuario);
         }
 
         $fila['candidato_id'] = $candidato->id;
@@ -336,6 +343,45 @@ class ExtraccionLeads
     private function clave(string $celular): string
     {
         return substr(preg_replace('/\D+/', '', $celular), -9);
+    }
+
+    public function usuario(string $valor): string
+    {
+        return app(GestionCandidatos::class)->usuarioWhatsapp($valor);
+    }
+
+    /** Candidato con ese usuario en su columna, o registrado antes con el usuario en «Celular o usuario». */
+    private function buscarPorUsuario(string $usuario): ?CandidatoReclutamiento
+    {
+        return CandidatoReclutamiento::query()
+            ->where(fn ($q) => $q->where('usuario_whatsapp', $usuario)
+                ->orWhereRaw('LOWER(TRIM(COALESCE(numero_celular, ""))) IN (?, ?)', [$usuario, ltrim($usuario, '@')]))
+            ->oldest('id')
+            ->first();
+    }
+
+    /**
+     * A un candidato que ya existía se le completa lo que falte para contactarlo (nunca se borra lo que tiene): el
+     * usuario si no lo tenía, y el celular si estaba vacío o si en su lugar habían anotado el usuario.
+     */
+    private function completarContacto(CandidatoReclutamiento $candidato, string $celular, string $usuario): void
+    {
+        $cambios = [];
+        $actual = trim((string) $candidato->numero_celular);
+        $usuarioEnCelular = app(GestionCandidatos::class)->usuarioWhatsapp($actual);
+        $celularEsUsuario = $actual !== '' && ! preg_match('/\d{6,}/', $actual) && $usuarioEnCelular !== '';
+
+        if (blank($candidato->usuario_whatsapp) && ($usuario !== '' || $celularEsUsuario)) {
+            $cambios['usuario_whatsapp'] = $usuario !== '' ? $usuario : $usuarioEnCelular;
+        }
+
+        if ($celular !== '' && ($actual === '' || $celularEsUsuario)) {
+            $cambios['numero_celular'] = $celular;
+        }
+
+        if ($cambios) {
+            $candidato->update($cambios);
+        }
     }
 
     private function buscarPorCelular(string $celular): ?CandidatoReclutamiento

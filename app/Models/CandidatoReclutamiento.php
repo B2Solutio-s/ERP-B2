@@ -44,6 +44,7 @@ class CandidatoReclutamiento extends Model
         'nombres',
         'apellidos',
         'numero_celular',
+        'usuario_whatsapp',
         'distrito',
         'direccion',
         'email',

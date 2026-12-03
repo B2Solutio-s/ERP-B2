@@ -194,13 +194,41 @@ function conWhatsapp(trabajo) {
 // Extracción
 // ---------------------------------------------------------------
 
+/**
+ * Número de celular del chat. WhatsApp muestra a muchos solo por su «LID» o su usuario, pero cuando la persona le
+ * escribió a RRHH suele tener su número asociado: se pide esa asociación (con un reintento por si aún no cargó).
+ * Si WhatsApp no lo tiene, queda sin número y se registra con su usuario (@…), si tiene.
+ */
 async function numeroDe(client, chat) {
     if (chat.id.server === 'c.us') return chat.id.user;
+    for (let intento = 0; intento < 2; intento++) {
+        try {
+            const [r] = await client.getContactLidAndPhone([chat.id._serialized]);
+            if (r?.pn) return String(r.pn).split('@')[0];
+        } catch { /* se reintenta */ }
+        await pausa(2000, 4000);
+    }
+    return null;
+}
+
+/**
+ * Nombre de usuario (@…) y nombre de perfil, leídos de la ficha interna del contacto en WhatsApp Web: la librería
+ * no trae el usuario, y su «pushname» puede venir vacío si WhatsApp todavía no cargó la ficha de un chat nuevo.
+ */
+async function datosDelContacto(client, chatId) {
     try {
-        const [r] = await client.getContactLidAndPhone([chat.id._serialized]);
-        return r?.pn ? String(r.pn).split('@')[0] : null;
+        return await client.pupPage.evaluate((id) => {
+            const contacto = window.require('WAWebCollections').Contact.get(id);
+            const getters = window.require('WAWebContactGetters');
+            const leer = (nombre) => { try { return getters[nombre]?.(contacto) || null; } catch { return null; } };
+            const datos = contacto?.attributes || contacto || {};
+            return {
+                usuario: typeof datos.username === 'string' && datos.username.trim() !== '' ? datos.username.trim() : null,
+                perfil: datos.pushname || leer('getPushname') || leer('getNotifyName') || leer('getVerifiedName') || null,
+            };
+        }, chatId);
     } catch {
-        return null; // número oculto: queda sin número y el ERP no lo crea
+        return { usuario: null, perfil: null };
     }
 }
 
@@ -258,10 +286,12 @@ async function extraer(client, solicitud) {
             .sort((a, b) => a.timestamp - b.timestamp);
         if (!mensajes.length) continue; // solo escribió RRHH
 
+        const ficha = await datosDelContacto(client, chat.id._serialized);
         leads.push({
             chat: chat.id.user,
             numero: await numeroDe(client, chat),
-            nombre_perfil: contacto.pushname || null,
+            usuario: ficha.usuario ? `@${ficha.usuario.replace(/^@+/, '')}` : null,
+            nombre_perfil: contacto.pushname || ficha.perfil || null,
             primer_mensaje: iso(mensajes[0].timestamp),
             mensajes: mensajes.filter((m) => m.type === 'chat' && m.body).map((m) => ({ fecha: iso(m.timestamp), texto: m.body.slice(0, 500) })),
             archivos: await descargarArchivos(mensajes, id, chat.id.user),
@@ -281,7 +311,16 @@ async function ejecutar(solicitud) {
     log(`Extracción ${id} solicitada (desde ${solicitud.desde}).`);
     publicar({ fase: 'abriendo', extraccion_id: id, qr: null, progreso: null, mensaje: 'Abriendo WhatsApp…' });
     try {
-        await conWhatsapp((client) => extraer(client, solicitud));
+        try {
+            await conWhatsapp((client) => extraer(client, solicitud));
+        } catch (e) {
+            // Si WhatsApp Web se quedó trabado al abrir (no si faltó escanear el QR), se intenta una vez más.
+            if (!String(e?.message).includes('no terminó de cargar')) throw e;
+            log(`Extracción ${id}: WhatsApp Web no cargó, se reintenta en 30 s.`);
+            publicar({ fase: 'abriendo', qr: null, mensaje: 'WhatsApp tardó en abrir, reintentando…' });
+            await pausa(30000, 30000);
+            await conWhatsapp((client) => extraer(client, solicitud));
+        }
         publicar({ fase: 'importando', mensaje: 'Cargando en Gestión de candidatos…' });
         const resultado = await artisan(['whatsapp:importar', String(id)]);
         log(`Extracción ${id} importada: ${resultado.split('\n').pop()}`);

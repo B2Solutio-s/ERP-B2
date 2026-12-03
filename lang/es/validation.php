@@ -197,6 +197,7 @@ return [
 
     'attributes' => [
         'name' => 'nombre',
+        'usuario_whatsapp' => 'usuario de WhatsApp',
         'email' => 'correo electrónico',
         'password' => 'contraseña',
 
