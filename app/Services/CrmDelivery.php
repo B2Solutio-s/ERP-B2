@@ -6,12 +6,13 @@ use App\Models\CrmDeliveryResumen;
 use App\Models\CrmEjecutivo;
 use App\Models\Empleado;
 use App\Models\SeguimientoRegistro;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Resumen de delivery (Tabla 3 del CRM): móvil se mide en líneas (Q) y fija en SOTs.
@@ -39,13 +40,19 @@ class CrmDelivery
             return ['ok' => false, 'mensaje' => 'Falta configurar la conexión con el CRM.'];
         }
 
+        // Las dos vistas se piden a la vez: la espera es la de la más lenta, no la suma.
+        $respuestas = Http::pool(fn (Pool $pool) => array_map(
+            fn (string $vista) => $pool->as($vista)->timeout(60)->acceptJson()->withToken($token)
+                ->get($url.'/api/erp/delivery-resumen', ['from' => $desde, 'to' => $hasta, 'view' => $vista]),
+            array_keys(self::VISTAS),
+        ));
+
         $datos = [];
 
         foreach (array_keys(self::VISTAS) as $vista) {
-            try {
-                $respuesta = Http::timeout(60)->acceptJson()->withToken($token)
-                    ->get($url.'/api/erp/delivery-resumen', ['from' => $desde, 'to' => $hasta, 'view' => $vista]);
-            } catch (Throwable $e) {
+            $respuesta = $respuestas[$vista] ?? null;
+
+            if (! $respuesta instanceof Response) {
                 return ['ok' => false, 'mensaje' => 'No se pudo conectar con el CRM.'];
             }
 
@@ -57,51 +64,58 @@ class CrmDelivery
         }
 
         $ahora = now();
+        $ejecutivos = [];
+        $resumenes = [];
 
-        DB::transaction(function () use ($datos, $desde, $hasta, $ahora) {
-            CrmDeliveryResumen::where('desde', $desde)->where('hasta', $hasta)->delete();
+        foreach ($datos as $vista => $filas) {
+            // El CRM separa por supervisor: si un ejecutivo trabajó con dos, aquí se suman en una sola fila.
+            $porEjecutivo = [];
 
-            foreach ($datos as $vista => $filas) {
-                // El CRM separa por supervisor: si un ejecutivo trabajó con dos, aquí se suman en una sola fila.
-                $porEjecutivo = [];
+            foreach ($filas as $fila) {
+                $crmId = (int) $fila['executive_user_id'];
 
-                foreach ($filas as $fila) {
-                    $crmId = (int) $fila['executive_user_id'];
-
-                    if (isset($porEjecutivo[$crmId])) {
-                        foreach (['activated', 'flow', 'projected', 'total'] as $campo) {
-                            $porEjecutivo[$crmId][$campo] = (int) $porEjecutivo[$crmId][$campo] + (int) $fila[$campo];
-                        }
-                        $porEjecutivo[$crmId]['activated_cf_without_igv'] = (float) ($porEjecutivo[$crmId]['activated_cf_without_igv'] ?? 0) + (float) ($fila['activated_cf_without_igv'] ?? 0);
-                    } else {
-                        $porEjecutivo[$crmId] = $fila;
+                if (isset($porEjecutivo[$crmId])) {
+                    foreach (['activated', 'flow', 'projected', 'total'] as $campo) {
+                        $porEjecutivo[$crmId][$campo] = (int) $porEjecutivo[$crmId][$campo] + (int) $fila[$campo];
                     }
-                }
-
-                foreach ($porEjecutivo as $crmId => $fila) {
-
-                    CrmEjecutivo::updateOrCreate(['crm_user_id' => $crmId], [
-                        'nombre' => (string) $fila['executive_name'],
-                        'correo' => $fila['executive_email'] ?? null,
-                        'correo_corporativo' => $fila['executive_corporate_email'] ?? null,
-                    ]);
-
-                    CrmDeliveryResumen::create([
-                        'desde' => $desde,
-                        'hasta' => $hasta,
-                        'vista' => $vista,
-                        'crm_user_id' => $crmId,
-                        'nombre' => (string) $fila['executive_name'],
-                        'supervisor' => $fila['supervisor_name'] ?? null,
-                        'activadas' => (int) $fila['activated'],
-                        'flujo' => (int) $fila['flow'],
-                        'proyectadas' => (int) $fila['projected'],
-                        'total' => (int) $fila['total'],
-                        'cf_sin_igv' => (float) ($fila['activated_cf_without_igv'] ?? 0),
-                        'sincronizado_at' => $ahora,
-                    ]);
+                    $porEjecutivo[$crmId]['activated_cf_without_igv'] = (float) ($porEjecutivo[$crmId]['activated_cf_without_igv'] ?? 0) + (float) ($fila['activated_cf_without_igv'] ?? 0);
+                } else {
+                    $porEjecutivo[$crmId] = $fila;
                 }
             }
+
+            foreach ($porEjecutivo as $crmId => $fila) {
+                $ejecutivos[$crmId] = [
+                    'crm_user_id' => $crmId,
+                    'nombre' => (string) $fila['executive_name'],
+                    'correo' => $fila['executive_email'] ?? null,
+                    'correo_corporativo' => $fila['executive_corporate_email'] ?? null,
+                ];
+
+                $resumenes[] = [
+                    'desde' => $desde,
+                    'hasta' => $hasta,
+                    'vista' => $vista,
+                    'crm_user_id' => $crmId,
+                    'nombre' => (string) $fila['executive_name'],
+                    'supervisor' => $fila['supervisor_name'] ?? null,
+                    'activadas' => (int) $fila['activated'],
+                    'flujo' => (int) $fila['flow'],
+                    'proyectadas' => (int) $fila['projected'],
+                    'total' => (int) $fila['total'],
+                    'cf_sin_igv' => (float) ($fila['activated_cf_without_igv'] ?? 0),
+                    'sincronizado_at' => $ahora,
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ];
+            }
+        }
+
+        DB::transaction(function () use ($desde, $hasta, $ejecutivos, $resumenes) {
+            CrmDeliveryResumen::where('desde', $desde)->where('hasta', $hasta)->delete();
+            // En bloque (no una consulta por ejecutivo). El vínculo con el trabajador (empleado_id) no se toca.
+            CrmEjecutivo::upsert(array_values($ejecutivos), ['crm_user_id'], ['nombre', 'correo', 'correo_corporativo']);
+            CrmDeliveryResumen::insert($resumenes);
         });
 
         return ['ok' => true, 'mensaje' => 'Datos actualizados desde el CRM.'];

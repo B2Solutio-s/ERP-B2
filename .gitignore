@@ -40,3 +40,6 @@ id_ed25519*
 # Imágenes sueltas de la raíz: se quedan en la carpeta, no se suben
 /rrhh (2).png
 /logo svg b2 blanco.svg
+
+# Bot de WhatsApp: dependencias (la sesión vive fuera del repositorio)
+/scripts/whatsapp-bot/node_modules

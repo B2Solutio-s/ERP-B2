@@ -6,7 +6,9 @@ namespace App\Services;
  * Reglas de los descuentos sugeridos por tardanza o falta. Son solo una recomendación: Administración decide.
  *
  * De lunes a viernes (límite 8:40): 8:41–8:50 = S/ 5; 8:51–9:00 = 50% del pago del día; desde 9:01 = día completo.
- * Sábados trabajados (límite 9:05): desde 9:06 = día completo. Una falta = día completo (puede justificarse con sustento).
+ * Sábados trabajados (límite 9:05): desde 9:06 = día completo. Una falta = día completo.
+ * Con sustento y comentario se justifican las faltas (no se descuentan) y las tardanzas de día completo (se descuenta
+ * solo medio día). Las tardanzas de S/ 5 o de medio día no se justifican.
  * Pago del día = sueldo ÷ 30.
  */
 class DescuentosAsistencia
@@ -50,6 +52,18 @@ class DescuentosAsistencia
         }
 
         return $tramo === 'mitad' ? round($sueldo / self::DIAS_PAGO / 2, 2) : self::pagoDia($sueldo);
+    }
+
+    /** Solo se justifican las faltas y las tardanzas que descuentan el día completo. */
+    public static function puedeJustificar(string $tipo, string $tramo): bool
+    {
+        return $tipo === 'falta' || $tramo === 'completo';
+    }
+
+    /** Lo que se descuenta por una tardanza de día completo justificada: medio día. null si no hay sueldo registrado. */
+    public static function montoTardanzaJustificada(?float $sueldo): ?float
+    {
+        return self::monto('mitad', $sueldo);
     }
 
     public static function etiquetaTramo(string $tramo): string

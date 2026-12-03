@@ -44,6 +44,8 @@ Route::livewire('/panel/control-gth', 'panel.control-gth')->name('control-gth')-
 Route::livewire('/panel/control-ingresos', 'panel.control-ingresos')->name('control-ingresos')->middleware('auth');
 
 Route::livewire('/panel/gestion-candidatos', 'panel.gestion-candidatos')->name('gestion-candidatos')->middleware('auth');
+
+Route::livewire('/panel/extraccion-leads', 'panel.extraccion-leads')->name('extraccion-leads')->middleware('auth');
 Route::livewire('/panel/proceso-capacitacion', 'panel.proceso-capacitacion')->name('proceso-capacitacion')->middleware('auth');
 
 Route::livewire('/panel/catalogos', 'panel.catalogos')->name('catalogos')->middleware('auth');
@@ -53,6 +55,7 @@ Route::livewire('/panel/asistencia', 'panel.asistencia')->name('asistencia')->mi
 Route::livewire('/panel/asistencia-mensual', 'panel.asistencia-mensual')->name('asistencia-mensual')->middleware('auth');
 
 Route::livewire('/panel/vacaciones', 'panel.vacaciones')->name('vacaciones')->middleware('auth');
+Route::livewire('/panel/inventario', 'panel.inventario')->name('inventario')->middleware('auth');
 Route::livewire('/panel/delivery-ejecutivos', 'panel.delivery-ejecutivos')->name('delivery-ejecutivos')->middleware('auth');
 
 Route::get('/panel/vacaciones/documentos/{vacacion}', function (Vacacion $vacacion) {
