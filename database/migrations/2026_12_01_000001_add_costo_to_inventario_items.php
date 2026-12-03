@@ -1,0 +1,23 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        // Costo en soles de cada equipo: sale en el acta de entrega (penalidad por pérdida o daño).
+        Schema::table('inventario_items', function (Blueprint $table) {
+            $table->decimal('costo', 10, 2)->nullable()->after('modelo');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('inventario_items', function (Blueprint $table) {
+            $table->dropColumn('costo');
+        });
+    }
+};

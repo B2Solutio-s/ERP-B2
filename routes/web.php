@@ -55,6 +55,7 @@ Route::livewire('/panel/asistencia-mensual', 'panel.asistencia-mensual')->name('
 Route::livewire('/panel/vacaciones', 'panel.vacaciones')->name('vacaciones')->middleware('auth');
 Route::livewire('/panel/delivery-ejecutivos', 'panel.delivery-ejecutivos')->name('delivery-ejecutivos')->middleware('auth');
 
+Route::livewire('/panel/inventario', 'panel.inventario')->name('inventario')->middleware('auth');
 Route::get('/panel/vacaciones/documentos/{vacacion}', function (Vacacion $vacacion) {
     abort_unless(Auth::user()->esAdmin() && $vacacion->documento_ruta, 403);
 

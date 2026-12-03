@@ -238,6 +238,61 @@
         @apply bg-white text-primary shadow-sm hover:text-primary;
     }
 
+    /* Filtros que se quedan arriba al bajar por la página (en pantallas angostas se desplazan con el contenido).
+       «-top-6» compensa el relleno superior de <main>; z-40 los deja sobre la tabla y bajo las ventanas (z-50). */
+    .barra-filtros-fija {
+        @apply z-40 -mx-3 -mt-2 border-b border-transparent bg-app px-3 py-2 md:sticky md:-top-6 md:border-slate-200;
+    }
+
+    /* La matriz conserva su alto completo y se baja con la página. resources/js/app.js hace dos cosas:
+       baja la fila de días (--asis-desplazo) para que acompañe, y mantiene al pie de la pantalla una barra
+       horizontal (.asis-barra-h) sincronizada con la tabla. Sin JavaScript queda la barra normal de la tabla. */
+    .asis-caja {
+        @apply overflow-x-auto;
+    }
+
+    .asis-caja.con-barra {
+        scrollbar-width: none;
+    }
+
+    .asis-caja.con-barra::-webkit-scrollbar {
+        display: none;
+    }
+
+    .asis-barra-h {
+        @apply sticky -bottom-6 z-30 overflow-x-auto overflow-y-hidden border-t border-slate-200 bg-white py-1;
+    }
+
+    .asis-barra-h.sin-uso {
+        @apply hidden;
+    }
+
+    .asis-barra-h > div {
+        height: 1px;
+    }
+
+    .asis-barra-h::-webkit-scrollbar {
+        height: 14px;
+    }
+
+    .asis-barra-h::-webkit-scrollbar-track {
+        background: #eef0f7;
+        border-radius: 8px;
+    }
+
+    .asis-barra-h::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border: 3px solid #eef0f7;
+        border-radius: 8px;
+    }
+
+    /* El encabezado se mueve como un solo bloque en su propia capa: así no se repinta la tabla en cada paso.
+       z-30 lo deja sobre la columna de nombres (z-20) cuando pasa por encima. */
+    .asis-matriz thead {
+        @apply relative z-30;
+        will-change: transform;
+    }
+
     .asis-matriz {
         @apply w-full border-separate border-spacing-0 text-xs;
     }
@@ -263,8 +318,9 @@
         @apply bg-slate-50;
     }
 
+    /* Opaco: el encabezado queda fijo y no debe dejar ver las celdas que pasan por debajo. */
     .asis-matriz thead .asis-hoy {
-        @apply bg-primary/10;
+        background-color: color-mix(in oklab, var(--color-primary) 10%, #ffffff);
     }
 
     .asis-dia {
@@ -1084,6 +1140,11 @@
 
     .gc-btn {
         @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition disabled:opacity-60;
+    }
+
+    /* Botón dentro de una fila de tabla: no debe agrandar la fila. */
+    .gc-btn.gc-btn-mini {
+        @apply h-6 rounded-md px-2 text-xs;
     }
 
     .gc-btn-primary {

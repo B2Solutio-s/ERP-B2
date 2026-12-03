@@ -360,7 +360,9 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
     {
         $this->abrirCelda($empleadoId, $fecha);
 
-        if ($this->celdaFecha === $fecha) {
+        $descuento = $this->celdaDescuento($empleadoId, $fecha)['descuento'] ?? null;
+
+        if ($this->celdaFecha === $fecha && $descuento && DescuentosAsistencia::puedeJustificar($descuento['tipo'], $descuento['tramo'])) {
             $this->iniciarJustificacion();
         }
     }
@@ -379,14 +381,27 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
         $this->justificando = false;
     }
 
-    /** Una falta se justifica con un documento o una fotografía y un breve comentario; la falta justificada no se descuenta. */
+    /**
+     * Faltas y tardanzas se justifican con un documento o fotografía y un breve comentario.
+     * La falta justificada no se descuenta. De las tardanzas solo se justifican las de día completo: descuentan medio día.
+     */
     public function guardarJustificacion(): void
     {
         abort_unless(Auth::user()->esAdmin(), 403);
 
         $contexto = $this->celdaEmpleado && $this->celdaFecha ? $this->celdaDescuento($this->celdaEmpleado, $this->celdaFecha) : null;
 
-        if (! $contexto || $contexto['descuento']['tipo'] !== 'falta') {
+        if (! $contexto || ! DescuentosAsistencia::puedeJustificar($contexto['descuento']['tipo'], $contexto['descuento']['tramo'])) {
+            return;
+        }
+
+        $esTardanza = $contexto['descuento']['tipo'] === 'tardanza';
+        // El monto se calcula aquí con el sueldo actual; nunca se toma lo que envíe el navegador.
+        $monto = $esTardanza ? DescuentosAsistencia::montoTardanzaJustificada($contexto['fila']['sueldo']) : 0.0;
+
+        if ($monto === null) {
+            $this->addError('descuento', 'Registra primero el sueldo de la persona para calcular el medio día.');
+
             return;
         }
 
@@ -402,7 +417,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
         $ruta = $this->sustento->store('asistencia-justificaciones/'.$this->celdaEmpleado, 'local');
 
         $this->borrarSustento(AsistenciaDescuento::where('empleado_id', $this->celdaEmpleado)->whereDate('fecha', $this->celdaFecha)->first());
-        $this->decidir($this->celdaEmpleado, $this->celdaFecha, $contexto, AsistenciaDescuento::JUSTIFICADA, 0, [
+        $this->decidir($this->celdaEmpleado, $this->celdaFecha, $contexto, AsistenciaDescuento::JUSTIFICADA, $monto, [
             'comentario' => trim($this->justificacionComentario),
             'sustento_ruta' => $ruta,
             'sustento_nombre' => $this->sustento->getClientOriginalName(),
@@ -548,6 +563,8 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
 
                         $celda['descuento'] = $sugerencia + [
                             'sugerido' => $sugerido,
+                            'justificable' => DescuentosAsistencia::puedeJustificar($sugerencia['tipo'], $sugerencia['tramo']),
+                            'si_justifica' => $sugerencia['tipo'] === 'tardanza' ? DescuentosAsistencia::montoTardanzaJustificada($sueldo) : 0.0,
                             'estado' => $estadoDescuento,
                             'monto' => $decision ? (float) $decision->monto : null,
                             'decision_id' => $decision?->id,
@@ -557,7 +574,8 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                             'sustento_tipo' => $decision?->tipoVista(),
                         ];
 
-                        $aplicado = $estadoDescuento === AsistenciaDescuento::APLICADO ? (float) $decision->monto : 0;
+                        // Confirmado = aplicado, o tardanza justificada que igual descuenta medio día (una falta justificada vale 0).
+                        $aplicado = in_array($estadoDescuento, [AsistenciaDescuento::APLICADO, AsistenciaDescuento::JUSTIFICADA], true) ? (float) $decision->monto : 0;
                         $confirmado += $aplicado;
                         $confirmadoTardanzas += $sugerencia['tipo'] === 'tardanza' ? $aplicado : 0;
                         $confirmadoFaltas += $sugerencia['tipo'] === 'falta' ? $aplicado : 0;
@@ -685,7 +703,9 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
     {
         $estado = fn (array $i) => match ($i['estado']) {
             AsistenciaDescuento::APLICADO => ['Se descuenta S/ '.number_format($i['monto'], 2), 'badge-rose'],
-            AsistenciaDescuento::JUSTIFICADA => ['Falta justificada', 'badge-green'],
+            AsistenciaDescuento::JUSTIFICADA => $i['tipo'] === 'tardanza'
+                ? ['Justificada · S/ '.number_format((float) $i['monto'], 2), 'badge-green']
+                : ['Falta justificada', 'badge-green'],
             AsistenciaDescuento::NO_APLICADO => ['No se descuenta', 'badge-slate'],
             default => ['Por revisar', 'bg-yellow-100 text-yellow-800'],
         };
@@ -693,6 +713,8 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
         $motivo = fn (array $i) => $i['tipo'] === 'falta' ? 'Falta · día completo' : 'Tardanza · entrada '.$i['entrada'].' · '.DescuentosAsistencia::etiquetaTramo($i['tramo']);
         $sugerido = fn (array $i) => $i['sugerido'] !== null ? 'S/ '.number_format($i['sugerido'], 2) : 'falta sueldo';
         $items = fn (callable $filtro) => $descuentos->filter($filtro)->values();
+        $seDescuenta = fn (array $i) => $i['estado'] === AsistenciaDescuento::APLICADO
+            || ($i['estado'] === AsistenciaDescuento::JUSTIFICADA && (float) $i['monto'] > 0);
 
         return match ($this->tarjeta) {
             'personas' => [
@@ -716,8 +738,8 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
             'confirmados' => [
                 'titulo' => 'Descuentos confirmados',
                 'columnas' => ['Persona', 'Día', 'Motivo', 'Monto'],
-                'total' => 'S/ '.number_format($items(fn ($i) => $i['estado'] === AsistenciaDescuento::APLICADO)->sum('monto'), 2),
-                'filas' => $items(fn ($i) => $i['estado'] === AsistenciaDescuento::APLICADO)->map(fn ($i) => $fila($i, [$i['nombre'], $i['fecha_texto'], $motivo($i), 'S/ '.number_format($i['monto'], 2)]))->all(),
+                'total' => 'S/ '.number_format($items($seDescuenta)->sum('monto'), 2),
+                'filas' => $items($seDescuenta)->map(fn ($i) => $fila($i, [$i['nombre'], $i['fecha_texto'], $motivo($i).($i['estado'] === AsistenciaDescuento::JUSTIFICADA ? ' · justificada' : ''), 'S/ '.number_format($i['monto'], 2)]))->all(),
             ],
             'por_revisar' => [
                 'titulo' => 'Descuentos por revisar',
@@ -726,10 +748,10 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                 'filas' => $items(fn ($i) => $i['estado'] === 'pendiente')->map(fn ($i) => $fila($i, [$i['nombre'], $i['fecha_texto'], $motivo($i), $sugerido($i)]))->all(),
             ],
             'justificadas' => [
-                'titulo' => 'Faltas justificadas',
-                'columnas' => ['Persona', 'Día', 'Justificación'],
+                'titulo' => 'Faltas y tardanzas justificadas',
+                'columnas' => ['Persona', 'Día', 'Motivo', 'Justificación'],
                 'total' => null,
-                'filas' => $items(fn ($i) => $i['estado'] === AsistenciaDescuento::JUSTIFICADA)->map(fn ($i) => $fila($i, [$i['nombre'], $i['fecha_texto'], $i['comentario'] ?: '—']))->all(),
+                'filas' => $items(fn ($i) => $i['estado'] === AsistenciaDescuento::JUSTIFICADA)->map(fn ($i) => $fila($i, [$i['nombre'], $i['fecha_texto'], $i['tipo'] === 'falta' ? 'Falta' : 'Tardanza '.$i['entrada'], $i['comentario'] ?: '—']))->all(),
             ],
             'sin_marcas' => [
                 'titulo' => 'Días laborables sin marcaciones',
@@ -784,11 +806,11 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
 };
 ?>
 
-<div class="space-y-5">
+<div class="space-y-5" data-matriz-asistencia>
     @php($d = $this->datos())
     @php($modal = $d['modal'])
 
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="barra-filtros-fija flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
             <a href="{{ route('asistencia') }}" class="btn-secondary w-auto" title="Volver a la asistencia del día">← Asistencia diaria</a>
 
@@ -857,8 +879,8 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
         </button>
         <button type="button" wire:click="abrirTarjeta('justificadas')" class="stat-tile gth-click">
             <span class="stat-tile-value block text-emerald-600">{{ $d['justificadas'] }}</span>
-            <span class="stat-tile-label block">Faltas justificadas</span>
-            <span class="mt-1 block text-xs text-slate-400">con sustento y comentario: no se descuentan</span>
+            <span class="stat-tile-label block">Justificadas</span>
+            <span class="mt-1 block text-xs text-slate-400">faltas: sin descuento · tardanzas de día completo: medio día</span>
         </button>
     </div>
 
@@ -879,7 +901,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
         @if (empty($d['filas']))
             <p class="py-8 text-center text-sm text-slate-400">No hay personal que coincida con el filtro en este mes.</p>
         @else
-            <div class="overflow-x-auto">
+            <div class="asis-caja">
                 <table class="asis-matriz">
                     <thead>
                         <tr>
@@ -932,7 +954,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                                 @endif
                                                 @if ($celda['comentario'])<span class="absolute right-0.5 top-0 text-[8px] leading-none text-amber-500">●</span>@endif
                                                 @if (! empty($celda['descuento']))
-                                                    <span class="asis-desc asis-desc-{{ str_replace('_', '-', $celda['descuento']['estado']) }}" title="Descuento sugerido: {{ $celda['descuento']['estado'] === 'pendiente' ? 'por revisar' : str_replace('_', ' ', $celda['descuento']['estado']) }}">{{ $celda['descuento']['estado'] === 'justificada' ? '✓' : ($celda['descuento']['estado'] === 'no_aplicado' ? '–' : 'S/') }}</span>
+                                                    <span class="asis-desc asis-desc-{{ str_replace('_', '-', $celda['descuento']['estado']) }}" title="{{ $celda['descuento']['estado'] === 'justificada' ? 'Justificada'.($celda['descuento']['tipo'] === 'tardanza' ? ': se descuenta S/ '.number_format((float) $celda['descuento']['monto'], 2) : '') : 'Descuento sugerido: '.($celda['descuento']['estado'] === 'pendiente' ? 'por revisar' : str_replace('_', ' ', $celda['descuento']['estado'])) }}">{{ $celda['descuento']['estado'] === 'justificada' ? '✓' : ($celda['descuento']['estado'] === 'no_aplicado' ? '–' : 'S/') }}</span>
                                                 @endif
                                             </button>
                                         @else
@@ -985,6 +1007,8 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                     </tfoot>
                 </table>
             </div>
+            {{-- Barra horizontal siempre a la vista; la sincroniza resources/js/app.js --}}
+            <div class="asis-barra-h sin-uso" wire:ignore aria-hidden="true"><div></div></div>
         @endif
     </div>
 
@@ -993,10 +1017,10 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
         <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <div>
                 <h3 class="text-base font-semibold text-slate-900">Descuentos del mes</h3>
-                <p class="text-xs text-slate-400">Son solo una recomendación. Marca la casilla para confirmar el descuento, «No aplicar» si no corresponde, o justifica la falta con sustento.</p>
+                <p class="text-xs text-slate-400">Son solo una recomendación. Marca la casilla para confirmar el descuento, «No aplicar» si no corresponde, o justifica con sustento las faltas y las tardanzas de día completo.</p>
             </div>
             <p class="text-xs text-slate-500">
-                <strong>Reglas:</strong> L–V entrada 8:41–8:50 = S/ 5 · 8:51–9:00 = 50% del día · desde 9:01 = día completo · sábado desde 9:06 = día completo · falta = día completo · día = sueldo ÷ 30
+                <strong>Reglas:</strong> L–V entrada 8:41–8:50 = S/ 5 · 8:51–9:00 = 50% del día · desde 9:01 = día completo · sábado desde 9:06 = día completo · falta = día completo · día = sueldo ÷ 30 · tardanza de día completo justificada = medio día
             </p>
         </div>
 
@@ -1060,7 +1084,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                     @if ($item['estado'] !== 'no_aplicado' && $item['estado'] !== 'justificada')
                                         <button type="button" wire:click="descartarDescuento({{ $item['empleado_id'] }}, '{{ $item['fecha'] }}')" class="gth-click-numero text-slate-500">No aplicar</button>
                                     @endif
-                                    @if ($item['tipo'] === 'falta' && $item['estado'] !== 'justificada')
+                                    @if ($item['estado'] !== 'justificada' && $item['justificable'])
                                         <button type="button" wire:click="justificar({{ $item['empleado_id'] }}, '{{ $item['fecha'] }}')" class="gth-click-numero ml-2 text-emerald-700">Justificar</button>
                                     @endif
                                     @if ($item['estado'] === 'no_aplicado')
@@ -1074,7 +1098,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                     @if ($item['estado'] === 'aplicado')
                                         <span class="badge badge-rose">Se descuenta S/ {{ number_format($item['monto'], 2) }}</span>
                                     @elseif ($item['estado'] === 'justificada')
-                                        <span class="badge badge-green">Falta justificada</span>
+                                        <span class="badge badge-green">{{ $item['tipo'] === 'tardanza' ? 'Justificada · se descuenta S/ '.number_format((float) $item['monto'], 2) : 'Falta justificada' }}</span>
                                         @if ($item['sustento_id'])
                                             <a href="{{ route('asistencia.sustento', $item['sustento_id']) }}" target="_blank" rel="noopener" class="ml-1 text-xs text-primary hover:underline">ver sustento</a>
                                         @endif
@@ -1236,7 +1260,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                     @if ($ds['estado'] === 'aplicado')
                                         <span class="badge badge-rose">Se descuenta S/ {{ number_format($ds['monto'], 2) }}</span>
                                     @elseif ($ds['estado'] === 'justificada')
-                                        <span class="badge badge-green">Falta justificada</span>
+                                        <span class="badge badge-green">{{ $ds['tipo'] === 'tardanza' ? 'Justificada · se descuenta S/ '.number_format((float) $ds['monto'], 2) : 'Falta justificada' }}</span>
                                     @elseif ($ds['estado'] === 'no_aplicado')
                                         <span class="badge badge-slate">No se descuenta</span>
                                     @else
@@ -1273,7 +1297,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                             <a href="{{ route('asistencia.sustento', $ds['sustento_id']) }}" target="_blank" rel="noopener" class="mt-1 inline-block text-xs font-medium text-primary hover:underline">Ver sustento: {{ $ds['sustento_nombre'] }}</a>
                                         @endif
                                     </div>
-                                    <button type="button" wire:click="quitarDecision({{ $celdaEmpleado }}, '{{ $celdaFecha }}')" wire:confirm="¿Quitar la justificación? La falta volverá a quedar por revisar y se borrará el sustento." class="btn-secondary mt-3 w-auto text-xs">Quitar la justificación</button>
+                                    <button type="button" wire:click="quitarDecision({{ $celdaEmpleado }}, '{{ $celdaFecha }}')" wire:confirm="¿Quitar la justificación? Volverá a quedar por revisar y se borrará el sustento." class="btn-secondary mt-3 w-auto text-xs">Quitar la justificación</button>
                                 @else
                                     <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3">
                                         @if ($ds['estado'] !== 'no_aplicado')
@@ -1285,14 +1309,21 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                         @else
                                             <button type="button" wire:click="quitarDecision({{ $celdaEmpleado }}, '{{ $celdaFecha }}')" class="gth-click-numero text-sm text-slate-500">Volver a «por revisar»</button>
                                         @endif
-                                        @if ($ds['tipo'] === 'falta' && ! $justificando)
-                                            <button type="button" wire:click="iniciarJustificacion" class="btn-secondary w-auto py-1 text-xs">Justificar la falta</button>
+                                        @if (! $justificando && $ds['justificable'])
+                                            <button type="button" wire:click="iniciarJustificacion" class="btn-secondary w-auto py-1 text-xs">Justificar {{ $ds['tipo'] === 'falta' ? 'la falta' : 'la tardanza' }}</button>
                                         @endif
                                     </div>
 
-                                    @if ($ds['tipo'] === 'falta' && $justificando)
+                                    @if ($justificando && $ds['justificable'])
                                         <form wire:submit="guardarJustificacion" class="mt-4 space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                                            <p class="text-sm font-medium text-emerald-900">Justificar la falta: adjunta un documento o una fotografía y escribe un breve comentario.</p>
+                                            <p class="text-sm font-medium text-emerald-900">Justificar {{ $ds['tipo'] === 'falta' ? 'la falta' : 'la tardanza' }}: adjunta un documento o una fotografía y escribe un breve comentario.</p>
+                                            @if ($ds['tipo'] === 'falta')
+                                                <p class="text-xs text-emerald-800">La falta justificada <strong>no se descuenta</strong>.</p>
+                                            @elseif ($ds['si_justifica'] === null)
+                                                <p class="text-xs text-amber-700">Falta registrar el sueldo para calcular el medio día.</p>
+                                            @else
+                                                <p class="text-xs text-emerald-800">Se descontará <strong>solo medio día: S/ {{ number_format($ds['si_justifica'], 2) }}</strong> en lugar de S/ {{ number_format($ds['sugerido'], 2) }}.</p>
+                                            @endif
                                             <div>
                                                 <label for="sustento" class="form-label">Sustento (PDF, foto JPG/PNG o Word · máx. 10 MB)</label>
                                                 <input id="sustento" type="file" wire:model="sustento" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,image/*" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200" />
@@ -1306,7 +1337,7 @@ new #[Layout('layouts.panel', ['title' => 'Asistencia mensual'])] class extends 
                                             </div>
                                             <div class="flex gap-2">
                                                 <button type="submit" class="btn-primary w-auto" wire:loading.attr="disabled" wire:target="guardarJustificacion,sustento">
-                                                    <span wire:loading.remove wire:target="guardarJustificacion">Guardar justificación</span>
+                                                    <span wire:loading.remove wire:target="guardarJustificacion">{{ $ds['tipo'] === 'tardanza' && $ds['si_justifica'] !== null ? 'Justificar y descontar S/ '.number_format($ds['si_justifica'], 2) : 'Guardar justificación' }}</span>
                                                     <span wire:loading wire:target="guardarJustificacion">Guardando…</span>
                                                 </button>
                                                 <button type="button" wire:click="cancelarJustificacion" class="btn-secondary w-auto">Cancelar</button>

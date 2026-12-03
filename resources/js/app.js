@@ -88,3 +88,101 @@ window.addEventListener('message', (evento) => {
 
     window.Livewire?.dispatch('cerrar-datos-embebidos');
 });
+
+
+/*
+ * Matriz de asistencia mensual: la tabla mantiene su alto completo; la fila de días acompaña el desplazamiento de la
+ * página y una barra horizontal queda al pie de la pantalla. Solo se activa en esa pantalla ([data-matriz-asistencia]).
+ *
+ * Rendimiento: se mueve solo <thead> (transform). Una variable CSS en un contenedor obligaría a recalcular los
+ * estilos de las ~1000 celdas en cada paso del desplazamiento.
+ */
+const iniciarMatrizAsistencia = (raiz) => {
+    // Los filtros quedan fijos desde el ancho «md»; mismo corte que .barra-filtros-fija.
+    const filtrosFijos = window.matchMedia('(min-width: 48rem)');
+    const barraDe = (caja) => (caja?.nextElementSibling?.classList.contains('asis-barra-h') ? caja.nextElementSibling : null);
+
+    const igualar = (destino, origen) => {
+        if (destino && Math.abs(destino.scrollLeft - origen.scrollLeft) > 1) {
+            destino.scrollLeft = origen.scrollLeft;
+        }
+    };
+
+    const ajustar = () => {
+        const caja = raiz.querySelector('.asis-caja');
+        const tabla = caja?.querySelector('table');
+        const cabecera = tabla?.tHead;
+        const principal = raiz.closest('main');
+        if (!cabecera || !principal) {
+            return;
+        }
+
+        // Primero todas las lecturas y después las escrituras, para no forzar recálculos intermedios.
+        const filtros = filtrosFijos.matches ? raiz.querySelector('.barra-filtros-fija') : null;
+        const tope = filtros ? filtros.getBoundingClientRect().bottom : principal.getBoundingClientRect().top;
+        const maximo = Math.max(0, tabla.offsetHeight - cabecera.offsetHeight - 60);
+        const desplazo = `translate3d(0px, ${Math.round(Math.min(maximo, Math.max(0, tope - tabla.getBoundingClientRect().top)))}px, 0px)`;
+        const desborda = caja.scrollWidth > caja.clientWidth + 1;
+        const ancho = `${caja.scrollWidth}px`;
+
+        if (cabecera.style.transform !== desplazo) {
+            cabecera.style.transform = desplazo;
+        }
+
+        const barra = barraDe(caja);
+        if (!barra) {
+            return;
+        }
+        if (barra.classList.contains('sin-uso') === desborda) {
+            barra.classList.toggle('sin-uso', !desborda);
+        }
+        if (caja.classList.contains('con-barra') !== desborda) {
+            caja.classList.toggle('con-barra', desborda);
+        }
+        if (barra.firstElementChild.style.width !== ancho) {
+            barra.firstElementChild.style.width = ancho;
+        }
+        igualar(barra, caja);
+    };
+
+    let pendiente = false;
+    const programar = () => {
+        if (pendiente) {
+            return;
+        }
+        pendiente = true;
+        requestAnimationFrame(() => {
+            pendiente = false;
+            ajustar();
+        });
+    };
+
+    // Fase de captura: los eventos de desplazamiento no suben por el árbol.
+    document.addEventListener('scroll', (evento) => {
+        const origen = evento.target;
+        if (origen.classList?.contains('asis-barra-h')) {
+            igualar(origen.previousElementSibling, origen);
+        } else if (origen.classList?.contains('asis-caja')) {
+            igualar(barraDe(origen), origen);
+        } else if (origen.tagName === 'MAIN') {
+            programar();
+        }
+    }, { capture: true, passive: true });
+
+    window.addEventListener('resize', programar, { passive: true });
+
+    // Livewire redibuja la tabla (cambio de mes o filtro): se vuelve a aplicar. Solo se vigila esta pantalla.
+    new MutationObserver(programar).observe(raiz, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style'],
+    });
+
+    programar();
+};
+
+const raizMatrizAsistencia = document.querySelector('[data-matriz-asistencia]');
+if (raizMatrizAsistencia) {
+    iniciarMatrizAsistencia(raizMatrizAsistencia);
+}

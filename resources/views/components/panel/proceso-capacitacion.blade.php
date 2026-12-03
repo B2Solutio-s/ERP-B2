@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\CandidatoReclutamiento;
+use App\Models\Empleado;
+use App\Models\OnboardingInvitation;
 use App\Services\EnvioInvitacionFicha;
 use App\Services\GestionCandidatos;
 use App\Services\ProcesoCapacitacion;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -38,6 +41,9 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
     public array $b = [];
 
     public string $fichaCorreo = '';
+
+    /** Ventana con la ficha de ingreso ya respondida. */
+    public bool $fichaAbierta = false;
 
     public string $mensaje = '';
 
@@ -147,6 +153,7 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
     public function cerrar(): void
     {
         $this->abiertoId = null;
+        $this->fichaAbierta = false;
         $this->b = [];
         $this->resetErrorBag();
     }
@@ -214,6 +221,49 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
         if ($c) {
             $this->cargarFormularios($c);
         }
+    }
+
+    /** Trabajador (ficha respondida) del candidato abierto, con lo necesario para mostrar y exportar la ficha. */
+    private function empleadoDeFicha(): ?Empleado
+    {
+        $c = $this->abiertoId ? CandidatoReclutamiento::find($this->abiertoId) : null;
+        $empleado = $c?->empleadoVinculado();
+
+        return $empleado ? Empleado::with(['estudios', 'empleosAnteriores', 'familiares'])->find($empleado->id) : null;
+    }
+
+    public function verFicha(): void
+    {
+        $this->exigirAcceso();
+
+        if (! $this->empleadoDeFicha()) {
+            $this->avisar('Este candidato todavía no respondió su ficha.', true);
+
+            return;
+        }
+
+        $this->fichaAbierta = true;
+    }
+
+    public function cerrarFicha(): void
+    {
+        $this->fichaAbierta = false;
+    }
+
+    /** Misma ficha y mismo PDF que Registro de ingresos (sin remuneración para GTH). */
+    public function descargarFicha()
+    {
+        $this->exigirAcceso();
+        $empleado = $this->empleadoDeFicha();
+
+        if (! $empleado) {
+            return null;
+        }
+
+        $pdf = Pdf::loadView('pdf.ficha-ingreso', ['empleado' => $empleado]);
+        $nombreArchivo = 'ficha-'.str("{$empleado->apellido_paterno}-{$empleado->nombres}")->slug().'.pdf';
+
+        return response()->streamDownload(fn () => print($pdf->output()), $nombreArchivo, ['Content-Type' => 'application/pdf']);
     }
 
     public function enviarFicha(): void
@@ -428,6 +478,10 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
             'recorrido' => $servicio->recorrido($c),
         ]);
 
+        // Candidatos que ya respondieron su ficha de ingreso (una sola consulta para toda la lista).
+        $conFicha = OnboardingInvitation::whereIn('reclutamiento_candidato_id', $todos->pluck('c.id')->all())
+            ->whereHas('empleado')->pluck('reclutamiento_candidato_id')->flip();
+
         $reclutadores = $todos->pluck('c.agente_reclutador')->map(fn ($n) => trim((string) $n))->filter()->unique()->sort()->values();
 
         // Filtros que no son el estado: las cifras de arriba se calculan sobre esto.
@@ -495,6 +549,7 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
                 'bloques' => $bloques,
                 'puedeApto' => $servicio->puedeMarcarApto($actual),
                 'ficha' => $servicio->ficha($actual),
+                'empleadoFicha' => $this->fichaAbierta ? $this->empleadoDeFicha() : null,
                 'puedeFicha' => $servicio->puedeEnviarFicha($actual),
                 'fichaConfigurada' => EnvioInvitacionFicha::configurado(),
                 'historial' => app(GestionCandidatos::class)->historial($actual->id),
@@ -504,6 +559,7 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
         $asistencia = $this->vista === 'asistencia' ? $servicio->asistenciaPorFecha($this->fechaAsistencia) : collect();
 
         return [
+            'conFicha' => $conFicha,
             'tarjetas' => $tarjetas,
             'lista' => $filtradas->take(self::MAXIMO_LISTA),
             'totalLista' => $filtradas->count(),
@@ -641,6 +697,9 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
                         <span class="badge badge-{{ $e['tono'] }}">{{ $e['texto'] }}</span>
                         @if ($e['detalle'] !== '')
                             <span class="mt-1 block truncate text-xs text-slate-400">{{ $e['detalle'] }}</span>
+                        @endif
+                        @if ($conFicha->has($c->id))
+                            <span class="badge badge-green mt-1" title="Ya llenó su ficha de ingreso">Ficha respondida</span>
                         @endif
                     </span>
                 </button>
@@ -930,6 +989,10 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
                             @endif
                         </p>
 
+                        @if ($fi['estado'] === 'llenada')
+                            <button type="button" wire:click="verFicha" class="gc-btn gc-btn-primary">Ver ficha respondida</button>
+                        @endif
+
                         @if ($fi['estado'] !== 'llenada')
                             @if (! $panel['puedeFicha'])
                                 <p class="text-sm text-slate-400">Se puede enviar desde que se agenda el primer paso del recorrido.</p>
@@ -962,6 +1025,29 @@ new #[Layout('layouts.panel', ['title' => 'Proceso de capacitación'])] class ex
                             <p class="text-sm text-slate-400">Todavía no hay cambios registrados.</p>
                         @endforelse
                     </section>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Ficha de ingreso respondida --}}
+    @if ($panel && $fichaAbierta && $panel['empleadoFicha'])
+        <div class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" wire:key="ficha-modal">
+            <div class="flex h-[min(92vh,900px)] w-full max-w-[min(96vw,900px)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
+                    <h3 class="text-lg font-semibold text-slate-900">Ficha de datos personales</h3>
+                    <div class="flex items-center gap-2">
+                        <button type="button" wire:click="descargarFicha" wire:loading.attr="disabled" wire:target="descargarFicha" class="btn-secondary w-auto">
+                            <span wire:loading.remove wire:target="descargarFicha">Descargar PDF</span>
+                            <span wire:loading wire:target="descargarFicha">Generando...</span>
+                        </button>
+                        <button type="button" wire:click="cerrarFicha" class="text-slate-400 transition hover:text-slate-600" aria-label="Cerrar">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-6">
+                    <x-panel.ficha-ingreso :empleado="$panel['empleadoFicha']" />
                 </div>
             </div>
         </div>

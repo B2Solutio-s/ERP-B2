@@ -49,14 +49,18 @@ class GestionCandidatos
     /** Tipificaciones que descartan al candidato en la llamada (y habilitan el motivo de rechazo). */
     public const RECHAZO = ['NO INTERESADO', 'NO PASA FILTRO'];
 
-    /** Tipificaciones con las que termina la gestión del candidato (no continúa en el proceso). «NO CALIFICA» es un valor antiguo. */
-    public const FIN_GESTION = ['FUERA DE SERVICIO', 'NO PASA FILTRO', 'NO INTERESADO', 'NO CALIFICA'];
+    /**
+     * Tipificaciones con las que termina la gestión del candidato (no continúa en el proceso, no queda nada pendiente).
+     * «SIN CONTACTO»: se le llamó repetidas veces y nunca contestó. «NO CALIFICA» es un valor antiguo.
+     */
+    public const FIN_GESTION = ['FUERA DE SERVICIO', 'SIN CONTACTO', 'NO PASA FILTRO', 'NO INTERESADO', 'NO CALIFICA'];
 
     /** Tipificaciones que dejan al candidato pendiente de una nueva llamada («PENDIENTE DE LLAMADA» es un valor antiguo). */
     public const VOLVER_A_LLAMAR = ['NO CONTESTA', 'APAGADO', 'VOLVER A LLAMAR', 'PENDIENTE DE LLAMADA'];
 
     public const TIPIFICACIONES = [
         'INTERESADO - APTO', 'NO INTERESADO', 'NO PASA FILTRO', 'NO CONTESTA', 'APAGADO', 'FUERA DE SERVICIO', 'VOLVER A LLAMAR',
+        'SIN CONTACTO',
     ];
 
     public const MOTIVOS_RECHAZO = [
