@@ -394,9 +394,9 @@ new #[Layout('layouts.panel', ['title' => 'Feedback de trabajadores'])] class ex
                                     @endif
                                     @if ($actual['registro']->transcripcion)
                                         @if ($actual['registro']->transcripcion_segmentos)
-                                            <div class="feedback-transcripcion-texto">
+                                            <div class="feedback-transcripcion-texto feedback-transcripcion-lista">
                                                 @foreach ($actual['registro']->transcripcion_segmentos as $segmento)
-                                                    <p class="feedback-transcripcion-turno"><span class="feedback-transcripcion-tiempo">{{ $this->marcaTiempo($segmento['desde_ms']) }}</span><strong class="feedback-transcripcion-voz">{{ $this->etiquetaVoz($segmento['voz'] ?? null) }}:</strong>{{ $segmento['texto'] }}</p>
+                                                    <span class="feedback-transcripcion-turno"><span class="feedback-transcripcion-tiempo">{{ $this->marcaTiempo($segmento['desde_ms']) }}</span><strong class="feedback-transcripcion-voz">{{ $this->etiquetaVoz($segmento['voz'] ?? null) }}:</strong>{{ $segmento['texto'] }}</span>
                                                 @endforeach
                                             </div>
                                         @else

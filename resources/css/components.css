@@ -1257,10 +1257,11 @@
     .feedback-transcripcion-estado { @apply mt-3 text-xs text-slate-600; }
     .feedback-transcripcion-error { @apply mt-3 text-xs font-medium text-rose-700; }
     .feedback-transcripcion-texto { @apply mt-3 max-h-80 overflow-y-auto rounded-lg bg-white p-3 text-sm leading-relaxed text-slate-800; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .feedback-transcripcion-turno { @apply mb-3; }
-    .feedback-transcripcion-turno:last-child { @apply mb-0; }
-    .feedback-transcripcion-tiempo { @apply mr-2 text-xs text-slate-500; }
-    .feedback-transcripcion-voz { @apply mr-2 font-semibold text-emerald-700; }
+    .feedback-transcripcion-lista { white-space: normal; }
+    .feedback-transcripcion-turno { display: inline; }
+    .feedback-transcripcion-turno:not(:last-child)::after { content: ' · '; color: #94a3b8; }
+    .feedback-transcripcion-tiempo { @apply mr-1 text-xs text-slate-500; }
+    .feedback-transcripcion-voz { @apply mr-1 font-semibold text-emerald-700; }
     .feedback-boton-actualizar { @apply inline-flex w-auto items-center justify-center rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100; }
     .feedback-form { @apply mt-5 grid gap-4; }
     .feedback-form-pie { @apply flex flex-wrap items-center gap-3; }
