@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // El formulario público llega por el túnel desde el nginx del VPS: confiar en sus cabeceras X-Forwarded-*
         // para que los enlaces y recursos salgan con https y el dominio público.
         $middleware->trustProxies(at: '*');
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('alta/feedback/*') ? '/alta/feedback/login' : '/login');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

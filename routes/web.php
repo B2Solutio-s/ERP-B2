@@ -6,6 +6,7 @@ use App\Models\EmpleadoDocumentoCese;
 use App\Models\EmpleadoDocumentoContrato;
 use App\Models\User;
 use App\Models\Vacacion;
+use App\Http\Controllers\FeedbackAudioController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -75,6 +76,12 @@ Route::livewire('/panel/resultados-campana', 'panel.resultados-campana')->name('
 Route::livewire('/panel/usuarios', 'panel.usuarios')->name('usuarios')->middleware('auth');
 
 Route::livewire('/panel/registro-ingresos', 'panel.registro-ingresos')->name('registro-ingresos')->middleware('auth');
+
+Route::livewire('/panel/feedback-trabajadores', 'panel.feedback-trabajadores')->name('feedback-trabajadores')->middleware('auth');
+Route::livewire('/alta/feedback/login', 'auth.login-form')->name('feedback.login')->middleware('guest');
+Route::get('/alta/feedback/audio/{registro}', [FeedbackAudioController::class, 'escuchar'])->name('feedback.audio')->middleware('auth');
+Route::get('/alta/feedback/{empleado}/{clave}', [FeedbackAudioController::class, 'sala'])->name('feedback.grabar')->middleware('auth');
+Route::post('/alta/feedback/{empleado}/{clave}/audio', [FeedbackAudioController::class, 'subir'])->name('feedback.subir')->middleware('auth');
 
 Route::get('/panel/registro-ingresos/documentos/{documento}', function (CandidatoDocumento $documento) {
     abort_unless(Auth::user()->esAdmin() || Auth::user()->esGth(), 403);
