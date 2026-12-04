@@ -1200,4 +1200,85 @@
     .gc-archivo {
         @apply flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200 transition hover:bg-white hover:ring-primary/40;
     }
+
+    /* Entrevistas de feedback de trabajadores */
+    .feedback-modulo { @apply space-y-5; }
+    .feedback-intro { @apply flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-sm; }
+    .feedback-buscar { @apply w-full sm:w-64; }
+    .feedback-distribucion { @apply grid gap-5; }
+    .feedback-trabajadores, .feedback-calendario { @apply min-w-0 overflow-hidden rounded-2xl bg-white shadow-sm; }
+    .feedback-trabajadores-cabecera { @apply flex items-center justify-between border-b border-slate-200 px-4 py-3 font-semibold text-slate-900; }
+    .feedback-trabajadores-cabecera span { @apply rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600; }
+    .feedback-trabajadores-lista { @apply max-h-64 overflow-y-auto p-2; }
+    .feedback-trabajador { @apply mb-1 flex w-full flex-col gap-1 rounded-xl px-3 py-3 text-left ring-1 ring-transparent transition hover:bg-slate-50; }
+    .feedback-trabajador-activo { @apply bg-primary/10 ring-primary/25; }
+    .feedback-trabajador-nombre { @apply text-sm font-semibold text-slate-900; }
+    .feedback-trabajador-puesto { @apply text-xs text-slate-600; }
+    .feedback-trabajador-estado { @apply text-xs font-medium text-primary; }
+    .feedback-calendario-cabecera { @apply flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-5; }
+    .feedback-calendario-cabecera h2 { @apply text-lg font-semibold text-slate-900; }
+    .feedback-calendario-etiqueta { @apply text-xs font-semibold uppercase tracking-wide text-primary; }
+    .feedback-calendario-subtitulo { @apply mt-1 text-xs text-slate-600; }
+    .feedback-mes-navegacion { @apply flex items-center gap-1 rounded-xl bg-slate-100 p-1; }
+    .feedback-mes-navegacion button { @apply flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-700 hover:bg-white; }
+    .feedback-mes-navegacion span { @apply min-w-36 text-center text-sm font-semibold text-slate-800; }
+    .feedback-calendario-desplazamiento { @apply overflow-x-auto; }
+    .feedback-calendario-cuadricula { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 770px; }
+    .feedback-calendario-dia-semana { @apply border-r border-slate-200 bg-slate-50 px-2 py-2 text-center text-xs font-semibold uppercase text-slate-500; }
+    .feedback-calendario-dia { @apply min-h-28 border-r border-t border-slate-200 p-2; }
+    .feedback-calendario-dia-otro { @apply bg-slate-50/70 text-slate-400; }
+    .feedback-calendario-dia-hoy .feedback-calendario-numero { @apply bg-primary text-white; }
+    .feedback-calendario-numero { @apply mb-2 flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold; }
+    .feedback-evento { @apply mb-1 block w-full rounded-lg px-2 py-1.5 text-left text-xs leading-tight transition hover:shadow-sm; overflow-wrap: anywhere; }
+    .feedback-evento span { @apply block font-semibold; }
+    .feedback-evento small { @apply mt-0.5 block text-[11px]; }
+    .feedback-evento-pendiente { @apply bg-amber-50 text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100; }
+    .feedback-evento-registrado { @apply bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200 hover:bg-emerald-100; }
+    .feedback-calendario-pie { @apply flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 px-5 py-3 text-xs text-slate-500; }
+    .feedback-leyenda-pendiente::before, .feedback-leyenda-registrado::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 9999px; vertical-align: middle; }
+    .feedback-leyenda-pendiente::before { @apply bg-amber-400; }
+    .feedback-leyenda-registrado::before { @apply bg-emerald-500; }
+    .feedback-dialogo-fondo { @apply fixed inset-0 flex items-center justify-center bg-slate-950/55 p-3 sm:p-6; z-index: 100; }
+    .feedback-dialogo { @apply flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl; max-height: calc(100dvh - 1.5rem); }
+    .feedback-dialogo-cabecera { @apply flex items-start justify-between gap-4 border-b border-slate-200 p-5; }
+    .feedback-dialogo-cabecera h2 { @apply mt-1 text-xl font-semibold text-slate-900; }
+    .feedback-dialogo-cabecera p:last-child { @apply mt-1 text-xs text-slate-600; }
+    .feedback-dialogo-cerrar { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-2xl leading-none text-slate-700 hover:bg-slate-200; }
+    .feedback-dialogo-contenido { @apply overflow-y-auto p-5; }
+    .feedback-dialogo-sala { @apply flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200; }
+    .feedback-dialogo-sala h3 { @apply text-sm font-semibold text-slate-900; }
+    .feedback-dialogo-sala p { @apply mt-1 text-xs text-slate-600; }
+    .feedback-boton-sala, .feedback-boton-guardar { @apply inline-flex w-auto items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90 disabled:opacity-50; }
+    .feedback-audio { @apply mt-4 w-full; }
+    .feedback-transcripcion { @apply mt-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200; }
+    .feedback-transcripcion-cabecera { @apply flex flex-wrap items-start justify-between gap-3; }
+    .feedback-transcripcion-cabecera h3 { @apply text-sm font-semibold text-slate-900; }
+    .feedback-transcripcion-cabecera p { @apply mt-1 text-xs text-slate-600; }
+    .feedback-transcripcion-estado { @apply mt-3 text-xs text-slate-600; }
+    .feedback-transcripcion-error { @apply mt-3 text-xs font-medium text-rose-700; }
+    .feedback-transcripcion-texto { @apply mt-3 max-h-80 overflow-y-auto rounded-lg bg-white p-3 text-sm leading-relaxed text-slate-800; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .feedback-transcripcion-lista { white-space: normal; }
+    .feedback-transcripcion-turno { display: inline; }
+    .feedback-transcripcion-turno:not(:last-child)::after { content: ' · '; color: #94a3b8; }
+    .feedback-transcripcion-tiempo { @apply mr-1 text-xs text-slate-500; }
+    .feedback-transcripcion-voz { @apply mr-1 font-semibold text-emerald-700; }
+    .feedback-boton-actualizar { @apply inline-flex w-auto items-center justify-center rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100; }
+    .feedback-form { @apply mt-5 grid gap-4; }
+    .feedback-form-pie { @apply flex flex-wrap items-center gap-3; }
+    .feedback-vacio { @apply rounded-2xl bg-white p-8 text-center text-sm text-slate-600 shadow-sm; }
+    @media (min-width: 80rem) {
+        .feedback-distribucion { grid-template-columns: 18rem minmax(0, 1fr); }
+        .feedback-trabajadores-lista { max-height: 44rem; }
+    }
+    .feedback-sala { @apply mx-auto max-w-2xl px-4 py-6; }
+    .feedback-sala-cabecera { @apply mb-4 flex items-center justify-between gap-2; }
+    .feedback-sala-tarjeta { @apply rounded-2xl bg-white p-5 shadow-sm sm:p-7; }
+    .feedback-sala-guardado { @apply mt-6 rounded-xl bg-emerald-50 p-4 ring-1 ring-emerald-200; }
+    .feedback-consentimiento { @apply mt-6 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200; }
+    .feedback-consentimiento-check { @apply mt-3 flex items-start gap-2 text-sm font-medium text-slate-800; }
+    .feedback-consentimiento-check input { @apply mt-1; }
+    .feedback-grabador { @apply mt-5 space-y-4; }
+    .feedback-tiempo { @apply text-center text-4xl font-semibold tabular-nums text-slate-900; }
+    .feedback-controles { @apply flex flex-wrap gap-2; }
+    .feedback-controles [hidden] { display: none; }
 }

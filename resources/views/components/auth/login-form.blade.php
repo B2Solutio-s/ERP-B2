@@ -26,6 +26,17 @@ new class extends Component
 
         session()->regenerate();
 
+        // El túnel de la ficha expone la sala de feedback bajo /alta/feedback/.
+        // Vuelve a esa sala tras iniciar sesión, sin aceptar redirecciones a otro dominio.
+        $destino = session()->pull('url.intended');
+        $ruta = is_string($destino) ? parse_url($destino, PHP_URL_PATH) : null;
+        $dominio = is_string($destino) ? parse_url($destino, PHP_URL_HOST) : null;
+        if (is_string($ruta) && str_starts_with($ruta, '/alta/feedback/') && $dominio === request()->getHost()) {
+            $this->redirect($destino, navigate: true);
+
+            return;
+        }
+
         $this->redirect(route(Auth::user()->rutaInicial()), navigate: true);
     }
 };

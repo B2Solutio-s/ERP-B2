@@ -85,6 +85,15 @@
                     @endif
 
                     @if (auth()->user()->esGth() || auth()->user()->esAdmin())
+                        <a href="{{ route('feedback-trabajadores') }}" title="Feedback de trabajadores" class="sidebar-item {{ request()->routeIs('feedback-trabajadores') ? 'sidebar-item-active' : '' }}">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-8 7 3-3h11a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" />
+                            </svg>
+                            <span class="sidebar-label">Feedback de trabajadores</span>
+                        </a>
+                    @endif
+
+                    @if (auth()->user()->esGth() || auth()->user()->esAdmin())
                         <a href="{{ route('asistencia') }}" title="Asistencia" class="sidebar-item {{ request()->routeIs('asistencia', 'asistencia-mensual') ? 'sidebar-item-active' : '' }}">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
