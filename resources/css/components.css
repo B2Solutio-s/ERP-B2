@@ -1249,7 +1249,21 @@
     .feedback-dialogo-sala h3 { @apply text-sm font-semibold text-slate-900; }
     .feedback-dialogo-sala p { @apply mt-1 text-xs text-slate-600; }
     .feedback-boton-sala, .feedback-boton-guardar { @apply inline-flex w-auto items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90 disabled:opacity-50; }
-    .feedback-audio { @apply mt-4 w-full; }
+    .feedback-audio { @apply relative mt-4 flex min-h-12 w-full items-center gap-2 rounded-2xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-sm; }
+    .feedback-audio-reproducir { @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary; }
+    .feedback-audio-reproducir span { width: 0; height: 0; margin-left: 2px; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 7px solid currentColor; }
+    .feedback-audio-sonando .feedback-audio-reproducir span { width: 8px; height: 10px; margin-left: 0; border: 0; border-left: 3px solid currentColor; border-right: 3px solid currentColor; }
+    .feedback-audio-progreso { @apply relative flex min-w-0 flex-1 items-center rounded-md; height: 28px; }
+    .feedback-audio-progreso:focus-within { @apply outline-2 outline-offset-2 outline-primary; }
+    .feedback-audio-onda { @apply flex w-full items-center justify-between overflow-hidden; gap: 1px; height: 20px; }
+    .feedback-audio-onda span { flex: 1 1 1px; min-width: 1px; max-width: 3px; border-radius: 2px; background: #aabbd0; }
+    .feedback-audio-onda .feedback-audio-barra-activa { @apply bg-primary; }
+    .feedback-audio-progreso input { @apply absolute inset-0 h-full w-full cursor-pointer; opacity: 0; }
+    .feedback-audio-progreso input:disabled { @apply cursor-default; }
+    .feedback-audio-tiempo { @apply shrink-0 text-xs text-slate-500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .feedback-audio-velocidad { @apply flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 px-1 text-xs text-slate-600 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary; }
+    .feedback-audio-error { @apply basis-full text-xs text-rose-700; }
+    .feedback-audio-error[hidden] { display: none; }
     .feedback-transcripcion { @apply mt-4 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200; }
     .feedback-transcripcion-cabecera { @apply flex flex-wrap items-start justify-between gap-3; }
     .feedback-transcripcion-cabecera h3 { @apply text-sm font-semibold text-slate-900; }

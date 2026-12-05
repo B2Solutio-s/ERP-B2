@@ -368,7 +368,17 @@ new #[Layout('layouts.panel', ['title' => 'Feedback de trabajadores'])] class ex
                             <a href="{{ $this->urlSala($seleccionado['empleado']->id, $clave) }}" target="_blank" rel="noopener" class="feedback-boton-sala">{{ $actual['registro']?->audio_ruta ? 'Abrir sala' : 'Abrir sala de grabación' }}</a>
                         </div>
                         @if ($actual['registro']?->audio_ruta)
-                            <audio controls preload="none" src="{{ route('feedback.audio', $actual['registro']) }}" class="feedback-audio"></audio>
+                            <reproductor-feedback class="feedback-audio" wire:key="feedback-audio-{{ $actual['registro']->id }}" wire:ignore>
+                                <audio preload="metadata" src="{{ route('feedback.audio', $actual['registro']) }}" hidden></audio>
+                                <button type="button" class="feedback-audio-reproducir" data-audio-reproducir aria-label="Reproducir audio"><span aria-hidden="true"></span></button>
+                                <div class="feedback-audio-progreso">
+                                    <div class="feedback-audio-onda" data-audio-onda aria-hidden="true"></div>
+                                    <input type="range" min="0" max="0" value="0" step="0.1" data-audio-posicion aria-label="Posición del audio" disabled>
+                                </div>
+                                <span class="feedback-audio-tiempo" data-audio-tiempo>0:00 / 0:00</span>
+                                <button type="button" class="feedback-audio-velocidad" data-audio-velocidad aria-label="Velocidad de reproducción: 1×. Pulsar para cambiar">x1</button>
+                                <span class="feedback-audio-error" data-audio-error role="status" hidden>No se pudo cargar el audio.</span>
+                            </reproductor-feedback>
                             @if (Auth::user()->esAdmin())
                                 <section class="feedback-transcripcion" aria-label="Transcripción del audio">
                                     <div class="feedback-transcripcion-cabecera">
