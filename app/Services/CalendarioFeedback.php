@@ -28,25 +28,24 @@ class CalendarioFeedback
         return $inicio ? Carbon::parse($inicio, self::ZONA)->startOfDay() : null;
     }
 
-    /** Incluye sábados, domingos y feriados registrados como días no hábiles. */
-    public function primerVencimiento(Carbon $ingreso): Carbon
+    /** El ingreso es el día 1; los hitos son los días 7 y 14, ajustados al siguiente día hábil. */
+    private function vencimientosIniciales(Carbon $ingreso): array
     {
-        $fecha = $ingreso->copy();
+        $primera = $ingreso->copy()->addDays(6);
+        $segunda = $ingreso->copy()->addDays(13);
         $feriados = Feriado::query()
-            ->whereBetween('fecha', [$fecha->toDateString(), $fecha->copy()->addDays(24)->toDateString()])
+            ->whereBetween('fecha', [$primera->toDateString(), $segunda->copy()->addMonth()->toDateString()])
             ->pluck('fecha')
             ->map(fn ($dia) => Carbon::parse($dia)->toDateString())
             ->all();
 
-        $contados = 0;
-        while ($contados < 7) {
-            $fecha->addDay();
-            if (! $fecha->isWeekend() && ! in_array($fecha->toDateString(), $feriados, true)) {
-                $contados++;
+        foreach ([$primera, $segunda] as $fecha) {
+            while ($fecha->isWeekend() || in_array($fecha->toDateString(), $feriados, true)) {
+                $fecha->addDay();
             }
         }
 
-        return $fecha;
+        return [$primera, $segunda];
     }
 
     /** Cada entrevista tiene una clave estable, aunque se registre otro día. */
@@ -57,19 +56,43 @@ class CalendarioFeedback
             return [];
         }
 
-        $segunda = $ingreso->copy()->addDays(14);
+        [$primera, $segunda] = $this->vencimientosIniciales($ingreso);
         $periodos = [
-            ['clave' => 'primera', 'titulo' => 'Primer feedback', 'desde' => $this->primerVencimiento($ingreso), 'hasta' => null],
+            ['clave' => 'primera', 'titulo' => 'Primer feedback', 'desde' => $primera, 'hasta' => null],
             ['clave' => 'segunda', 'titulo' => 'Segundo feedback', 'desde' => $segunda, 'hasta' => null],
         ];
 
         $limite = ($hasta ?? Carbon::now(self::ZONA))->copy()->startOfMonth();
-        for ($mes = $segunda->copy()->addMonthNoOverflow()->startOfMonth(); $mes->lte($limite); $mes->addMonth()) {
+        $primerMes = $segunda->copy()->addMonthNoOverflow()->startOfMonth();
+        $feriadosMensuales = $primerMes->lte($limite)
+            ? Feriado::query()
+                ->whereBetween('fecha', [$primerMes->toDateString(), $limite->copy()->endOfMonth()->toDateString()])
+                ->pluck('fecha')
+                ->map(fn ($dia) => Carbon::parse($dia)->toDateString())
+                ->flip()
+                ->all()
+            : [];
+
+        for ($mes = $primerMes; $mes->lte($limite); $mes->addMonth()) {
+            $diasHabiles = collect(range(0, 6))
+                ->map(fn (int $dia) => $mes->copy()->addDays($dia))
+                ->filter(fn (Carbon $dia) => $dia->isWeekday() && ! isset($feriadosMensuales[$dia->toDateString()]))
+                ->values();
+            $desde = $diasHabiles->first();
+            $hastaSemana = $diasHabiles->last();
+            if (! $desde) {
+                $desde = $mes->copy()->addDays(7);
+                while ($desde->isWeekend() || Feriado::query()->whereDate('fecha', $desde->toDateString())->exists()) {
+                    $desde->addDay();
+                }
+                $hastaSemana = $desde->copy();
+            }
+
             $periodos[] = [
                 'clave' => 'mensual-'.$mes->format('Y-m'),
                 'titulo' => 'Feedback mensual · '.ucfirst($mes->copy()->locale('es')->isoFormat('MMMM YYYY')),
-                'desde' => $mes->copy(),
-                'hasta' => $mes->copy()->addDays(6),
+                'desde' => $desde,
+                'hasta' => $hastaSemana,
             ];
         }
 
