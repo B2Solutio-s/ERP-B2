@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Services;
+
+use App\Mail\InvitacionIntercambioRegalos;
+use App\Models\Empleado;
+use App\Models\IntercambioRegalo;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+
+class IntercambioRegalos
+{
+    public function trabajadores()
+    {
+        return Empleado::query()
+            ->select('id', 'nombres', 'apellido_paterno', 'apellido_materno', 'documento_identidad', 'email', 'email_corporativo')
+            ->with('periodosContrato:id,empleado_id,fecha_inicio,fecha_fin,cese,cese_tipo,cese_fecha')
+            ->orderBy('apellido_paterno')->orderBy('apellido_materno')->orderBy('nombres')
+            ->get()
+            ->filter(fn (Empleado $empleado) => $this->esElegible($empleado))
+            ->values();
+    }
+
+    public function esElegible(Empleado $empleado): bool
+    {
+        return $empleado->tieneContratoVigente();
+    }
+
+    public function enlacePublico(): string
+    {
+        return $this->urlTunel(URL::signedRoute('intercambio.publico', [], null, false));
+    }
+
+    public function buscarPorDocumento(string $documento): ?Empleado
+    {
+        $normalizar = static fn (string $valor) => preg_replace('/[\s-]+/u', '', mb_strtoupper(trim($valor)));
+        $buscado = $normalizar($documento);
+        if (mb_strlen($buscado) < 5) {
+            return null;
+        }
+
+        return $this->trabajadores()->first(fn (Empleado $empleado) => $normalizar((string) $empleado->documento_identidad) === $buscado);
+    }
+
+    public function datos(): array
+    {
+        $trabajadores = $this->trabajadores();
+        $guardados = IntercambioRegalo::query()
+            ->whereIn('empleado_id', $trabajadores->pluck('id'))
+            ->get()
+            ->keyBy('empleado_id');
+
+        return [
+            'enlace_lista' => $this->enlacePublico(),
+            'trabajadores' => $trabajadores->map(function (Empleado $empleado) use ($guardados) {
+                $registro = $guardados->get($empleado->id);
+                return [
+                    'id' => $empleado->id,
+                    'nombre' => $this->nombreParaLista($empleado),
+                    'foto' => $this->rutaFoto($empleado->id) !== null
+                        ? URL::signedRoute('intercambio.foto', ['empleado' => $empleado->id], null, false)
+                        : null,
+                    'opciones' => $registro ? [$registro->opcion_1, $registro->opcion_2, $registro->opcion_3] : null,
+                ];
+            })->all(),
+        ];
+    }
+
+    /** Foto del trabajador (JPEG optimizado) en el disco privado; null si no tiene. */
+    public function rutaFoto(int $empleadoId): ?string
+    {
+        $ruta = storage_path("app/private/intercambio-fotos/{$empleadoId}.jpg");
+
+        return is_file($ruta) ? $ruta : null;
+    }
+
+    public function resumenCorreos(): array
+    {
+        $trabajadores = $this->trabajadores();
+
+        return [
+            'vigentes' => $trabajadores->count(),
+            'disponibles' => $trabajadores->filter(fn (Empleado $empleado) => $this->correoDe($empleado) !== null)->count(),
+            'sin_correo' => $trabajadores->filter(fn (Empleado $empleado) => $this->correoDe($empleado) === null)
+                ->map(fn (Empleado $empleado) => $empleado->nombreCompleto())->values()->all(),
+        ];
+    }
+
+    public function encolarInvitaciones(): int
+    {
+        $enlace = $this->enlacePublico();
+        $encolados = 0;
+
+        foreach ($this->trabajadores() as $empleado) {
+            $correo = $this->correoDe($empleado);
+            if ($correo === null) {
+                continue;
+            }
+
+            Mail::to($correo)->queue(new InvitacionIntercambioRegalos($empleado->nombreCompleto(), $enlace));
+            $encolados++;
+        }
+
+        return $encolados;
+    }
+
+    private function nombreParaLista(Empleado $empleado): string
+    {
+        $nombres = preg_split('/\s+/u', trim((string) $empleado->nombres));
+
+        return trim(($nombres[0] ?? '').' '.(string) $empleado->apellido_paterno);
+    }
+
+    private function correoDe(Empleado $empleado): ?string
+    {
+        foreach ([$empleado->email_corporativo, $empleado->email] as $valor) {
+            $correo = trim((string) $valor);
+            if (filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+                return $correo;
+            }
+        }
+
+        return null;
+    }
+
+    private function urlTunel(string $ruta): string
+    {
+        $base = rtrim((string) config('ficha.url_publica'), '/');
+
+        return $base !== '' ? $base.$ruta : url($ruta);
+    }
+}

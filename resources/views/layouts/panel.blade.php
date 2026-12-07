@@ -93,6 +93,15 @@
                         </a>
                     @endif
 
+                    @if (auth()->user()->esAdmin())
+                        <a href="{{ route('intercambio.admin') }}" title="Intercambio de regalos" class="sidebar-item {{ request()->routeIs('intercambio.admin', 'intercambio.admin.datos') ? 'sidebar-item-active' : '' }}">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9h18v12H3V9Zm-1-4h20v4H2V5Zm10 0v16M12 5c-3.4 0-5-1.1-5-2.6A2.4 2.4 0 0 1 9.5 0C11.2 0 12 2.3 12 5Zm0 0c3.4 0 5-1.1 5-2.6A2.4 2.4 0 0 0 14.5 0C12.8 0 12 2.3 12 5Z" />
+                            </svg>
+                            <span class="sidebar-label">Intercambio de regalos</span>
+                        </a>
+                    @endif
+
                     @if (auth()->user()->esGth() || auth()->user()->esAdmin())
                         <a href="{{ route('asistencia') }}" title="Asistencia" class="sidebar-item {{ request()->routeIs('asistencia', 'asistencia-mensual') ? 'sidebar-item-active' : '' }}">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
