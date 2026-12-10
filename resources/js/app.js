@@ -1,4 +1,5 @@
 import './signature-pad.js';
+import './feedback-reproductor.js';
 
 // Menú lateral desplegable: alterna la clase en <html> y recuerda la elección (el script del layout la aplica antes de pintar).
 document.addEventListener('click', (evento) => {

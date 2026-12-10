@@ -4,6 +4,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <title>{{ $title ?? 'Panel RRHH - ' . config('app.name') }}</title>
 
@@ -90,6 +91,15 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-8 7 3-3h11a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" />
                             </svg>
                             <span class="sidebar-label">Feedback de trabajadores</span>
+                        </a>
+                    @endif
+
+                    @if (auth()->user()->esAdmin())
+                        <a href="{{ route('intercambio.admin') }}" title="Intercambio de regalos" class="sidebar-item {{ request()->routeIs('intercambio.admin', 'intercambio.admin.datos') ? 'sidebar-item-active' : '' }}">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9h18v12H3V9Zm-1-4h20v4H2V5Zm10 0v16M12 5c-3.4 0-5-1.1-5-2.6A2.4 2.4 0 0 1 9.5 0C11.2 0 12 2.3 12 5Zm0 0c3.4 0 5-1.1 5-2.6A2.4 2.4 0 0 0 14.5 0C12.8 0 12 2.3 12 5Z" />
+                            </svg>
+                            <span class="sidebar-label">Intercambio de regalos</span>
                         </a>
                     @endif
 

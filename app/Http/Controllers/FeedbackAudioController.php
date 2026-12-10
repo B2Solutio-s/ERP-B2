@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Empleado;
 use App\Models\FeedbackEntrevista;
 use App\Services\CalendarioFeedback;
+use App\Services\TranscriptorFeedback;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -77,10 +78,23 @@ class FeedbackAudioController extends Controller
         return response()->json(['ok' => true, 'url' => route('feedback.audio', $registro)]);
     }
 
-    public function escuchar(FeedbackEntrevista $registro)
+    public function escuchar(Request $request, FeedbackEntrevista $registro)
     {
         $this->autorizar($registro->empleado, $registro->clave);
         abort_unless($registro->audio_ruta && Storage::disk('local')->exists($registro->audio_ruta), 404);
+
+        if ($request->boolean('duracion')) {
+            try {
+                $segundos = app(TranscriptorFeedback::class)
+                    ->duracionAudio(Storage::disk('local')->path($registro->audio_ruta));
+            } catch (\RuntimeException $error) {
+                return response()->json(['message' => 'No se pudo calcular la duración del audio.'], 422)
+                    ->header('Cache-Control', 'private, no-store');
+            }
+
+            return response()->json(['duracion_segundos' => round($segundos, 3)])
+                ->header('Cache-Control', 'private, no-store');
+        }
 
         return Storage::disk('local')->response($registro->audio_ruta, 'feedback-'.$registro->id.'.'.pathinfo($registro->audio_ruta, PATHINFO_EXTENSION), [
             'Content-Type' => $registro->audio_mime,

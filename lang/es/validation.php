@@ -199,6 +199,9 @@ return [
         'name' => 'nombre',
         'email' => 'correo electrónico',
         'password' => 'contraseña',
+        'documento' => 'DNI o documento de identidad',
+        'opciones' => 'opciones de regalo',
+        'opciones.*' => 'opción de regalo',
 
         // Ficha de datos personales (onboarding)
         'campana' => 'campaña',

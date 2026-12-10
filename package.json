@@ -19,6 +19,8 @@
     "dependencies": {
         "laravel-echo": "^2.5.0",
         "pusher-js": "^8.6.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
         "slickgrid": "^5.20.2",
         "xlsx": "^0.18.5"
     }

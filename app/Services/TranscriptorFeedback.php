@@ -130,7 +130,7 @@ class TranscriptorFeedback
         }
     }
 
-    private function duracionAudio(string $audio): float
+    public function duracionAudio(string $audio): float
     {
         $duracion = new Process([
             '/usr/bin/ffprobe', '-v', 'error', '-show_entries', 'format=duration',

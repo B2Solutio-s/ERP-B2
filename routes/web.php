@@ -7,6 +7,8 @@ use App\Models\EmpleadoDocumentoContrato;
 use App\Models\User;
 use App\Models\Vacacion;
 use App\Http\Controllers\FeedbackAudioController;
+use App\Http\Controllers\IntercambioRegalosController;
+use App\Http\Middleware\SoloRedOficina;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -14,6 +16,11 @@ use Illuminate\Support\Facades\Storage;
 Route::get('/', function () {
     return redirect()->route(Auth::check() ? Auth::user()->rutaInicial() : 'login');
 });
+
+Route::get('/alta/regalos', [IntercambioRegalosController::class, 'publico'])->name('intercambio.publico')->middleware([SoloRedOficina::class, 'signed:relative']);
+Route::post('/alta/regalos', [IntercambioRegalosController::class, 'identificar'])->name('intercambio.identificar')->middleware([SoloRedOficina::class, 'signed:relative', 'throttle:8,1']);
+Route::get('/alta/regalos/foto/{empleado}', [IntercambioRegalosController::class, 'foto'])->whereNumber('empleado')->name('intercambio.foto')->middleware([SoloRedOficina::class, 'signed:relative']);
+Route::put('/alta/regalos', [IntercambioRegalosController::class, 'guardar'])->name('intercambio.guardar')->middleware([SoloRedOficina::class, 'signed:relative', 'throttle:5,1']);
 
 Route::livewire('/alta/{token}', 'onboarding-form')->name('onboarding.form');
 
@@ -78,6 +85,9 @@ Route::livewire('/panel/usuarios', 'panel.usuarios')->name('usuarios')->middlewa
 Route::livewire('/panel/registro-ingresos', 'panel.registro-ingresos')->name('registro-ingresos')->middleware('auth');
 
 Route::livewire('/panel/feedback-trabajadores', 'panel.feedback-trabajadores')->name('feedback-trabajadores')->middleware('auth');
+Route::livewire('/panel/intercambio-regalos', 'panel.intercambio-regalos')->name('intercambio.admin')->middleware('auth');
+Route::get('/panel/intercambio-regalos/datos', [IntercambioRegalosController::class, 'datosAdmin'])->name('intercambio.admin.datos')->middleware('auth');
+Route::post('/panel/intercambio-regalos/correos', [IntercambioRegalosController::class, 'enviarCorreos'])->name('intercambio.admin.correos')->middleware(['auth', 'throttle:1,5']);
 Route::livewire('/alta/feedback/login', 'auth.login-form')->name('feedback.login')->middleware('guest');
 Route::get('/alta/feedback/audio/{registro}', [FeedbackAudioController::class, 'escuchar'])->name('feedback.audio')->middleware('auth');
 Route::get('/alta/feedback/{empleado}/{clave}', [FeedbackAudioController::class, 'sala'])->name('feedback.grabar')->middleware('auth');
@@ -106,3 +116,6 @@ Route::get('/panel/registro-ingresos/contratos-firmados/{documento}', function (
 
     return Storage::disk('local')->response($documento->ruta, $documento->nombre_original);
 })->name('registro-ingresos.documento-contrato')->middleware('auth');
+
+// Solo lectura para el CRM (sin sesión de navegador): el controlador exige el token Bearer.
+Route::post('/api/crm/asistencia', \App\Http\Controllers\CrmAsistenciaController::class)->withoutMiddleware('web')->name('api.crm.asistencia');
