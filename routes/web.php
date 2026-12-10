@@ -116,3 +116,6 @@ Route::get('/panel/registro-ingresos/contratos-firmados/{documento}', function (
 
     return Storage::disk('local')->response($documento->ruta, $documento->nombre_original);
 })->name('registro-ingresos.documento-contrato')->middleware('auth');
+
+// Solo lectura para el CRM (sin sesión de navegador): el controlador exige el token Bearer.
+Route::post('/api/crm/asistencia', \App\Http\Controllers\CrmAsistenciaController::class)->withoutMiddleware('web')->name('api.crm.asistencia');
