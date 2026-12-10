@@ -30,7 +30,7 @@ class IntercambioRegalosController extends Controller
 
         return response()->file($ruta, [
             'Content-Type' => 'image/jpeg',
-            'Cache-Control' => 'private, max-age=86400',
+            'Cache-Control' => 'private, max-age=31536000, immutable',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

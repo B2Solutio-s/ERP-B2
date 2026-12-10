@@ -51,6 +51,8 @@ body { margin: 0; }
 .regalos-identificado { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 23px; padding: 15px 17px; border: 1px solid #d9e4fa; border-radius: 12px; background: #f5f8ff; }
 .regalos-identificado strong { color: #273553; font-size: 15px; }
 .regalos-identificado button { border: 0; background: transparent; color: #375bd7; font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.regalos-presupuesto { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 16px; padding: 9px 16px; border: 1px solid #efd3a0; border-radius: 999px; background: #fff6e4; color: #8a5a17; font-size: 13px; font-weight: 700; }
+.regalos-presupuesto strong { color: #b41f28; font-size: 19px; font-weight: 800; }
 .regalos-registrado { display: flex; align-items: center; gap: 10px; margin-top: 15px; padding: 14px; border-radius: 11px; background: #effaf2; color: #237447; }
 .regalos-registrado span { font-size: 20px; font-weight: 800; }
 .regalos-registrado p { flex: 1; margin: 0; font-size: 12px; }

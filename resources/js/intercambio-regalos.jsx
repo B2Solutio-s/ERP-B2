@@ -7,6 +7,7 @@ import '../css/intercambio-regalos.css';
 
 const raiz = document.getElementById('intercambio-regalos');
 
+const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 const iniciales = (nombre) => nombre.split(/[ ,]+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase();
 
 function AmbienteNavideno() {
@@ -92,7 +93,7 @@ function FormularioDocumento({ alGuardar }) {
                 headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'X-CSRF-TOKEN': csrf(),
                 },
                 body: JSON.stringify({ documento: documento.trim() }),
             });
@@ -118,7 +119,7 @@ function FormularioDocumento({ alGuardar }) {
                 headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'X-CSRF-TOKEN': csrf(),
                 },
                 body: JSON.stringify({ documento: documento.trim(), opciones: opciones.map((opcion) => opcion.trim()) }),
             });
@@ -140,6 +141,7 @@ function FormularioDocumento({ alGuardar }) {
         <div className="regalos-registro-intro">
             <div><p className="regalos-eyebrow">Tu espacio de registro</p><h2 id="regalos-registro-titulo">Comparte tus tres ideas de regalo</h2><p>Ingresa el DNI o documento registrado en tu ficha para vincular tus opciones con tu nombre.</p></div>
         </div>
+        <div className="regalos-presupuesto" role="note"><span>Presupuesto mínimo</span><strong>S/ 50</strong><span>por regalo</span></div>
         {!identificado && <form onSubmit={identificar} className="regalos-documento-formulario">
             <label className="regalos-campo"><span>DNI o documento de identidad</span><input value={documento} onChange={(evento) => setDocumento(evento.target.value.slice(0, 30))} type="text" maxLength={30} autoCapitalize="characters" autoComplete="off" required placeholder="Número registrado en tu ficha" /></label>
             <button type="submit" className="regalos-guardar" disabled={buscando}>{buscando ? 'Buscando…' : 'Continuar'}</button>
@@ -154,7 +156,7 @@ function FormularioDocumento({ alGuardar }) {
                 <span>Opción {indice + 1}</span>
                 <input value={opcion} onChange={(evento) => setOpciones(opciones.map((actual, posicion) => posicion === indice ? evento.target.value : actual))} maxLength={180} required placeholder={['Por ejemplo, un libro', 'Otra idea que te guste', 'Una tercera alternativa'][indice]} />
             </label>)}
-            <div className="regalos-formulario-pie"><p>Revisa tus respuestas: solo podrás guardarlas una vez.</p><button type="submit" className="regalos-guardar" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar mis tres opciones'}</button></div>
+            <div className="regalos-formulario-pie"><p>Recuerda que el presupuesto mínimo es de S/ 50. Revisa tus respuestas: solo podrás guardarlas una vez.</p><button type="submit" className="regalos-guardar" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar mis tres opciones'}</button></div>
         </form>}
         {error && <p className="regalos-error" role="alert">{error}</p>}
     </section>;
@@ -202,7 +204,7 @@ function IntercambioRegalos() {
             const respuesta = await fetch(raiz.dataset.correosUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf() },
             });
             const resultado = await respuesta.json();
             if (!respuesta.ok) throw new Error(respuesta.status === 429 ? 'Ya se solicitó un envío. Espera cinco minutos antes de volver a intentarlo.' : resultado.message || 'No se pudieron encolar los correos.');

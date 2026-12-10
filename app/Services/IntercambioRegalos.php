@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\URL;
 
 class IntercambioRegalos
 {
+    /** Trabajadores que en la lista usan su segundo nombre: 17 = Telmo José Octavio Vilchez → «José Vilchez». */
+    private const NOMBRE_PREFERIDO = [17 => 1];
+
     public function trabajadores()
     {
         return Empleado::query()
@@ -58,7 +61,7 @@ class IntercambioRegalos
                     'id' => $empleado->id,
                     'nombre' => $this->nombreParaLista($empleado),
                     'foto' => $this->rutaFoto($empleado->id) !== null
-                        ? URL::signedRoute('intercambio.foto', ['empleado' => $empleado->id], null, false)
+                        ? URL::signedRoute('intercambio.foto', ['empleado' => $empleado->id, 'v' => filemtime($this->rutaFoto($empleado->id))], null, false)
                         : null,
                     'opciones' => $registro ? [$registro->opcion_1, $registro->opcion_2, $registro->opcion_3] : null,
                 ];
@@ -107,8 +110,10 @@ class IntercambioRegalos
     private function nombreParaLista(Empleado $empleado): string
     {
         $nombres = preg_split('/\s+/u', trim((string) $empleado->nombres));
+        // Excepción: quien se identifica con su segundo nombre (id => posición del nombre a mostrar).
+        $posicion = self::NOMBRE_PREFERIDO[$empleado->id] ?? 0;
 
-        return trim(($nombres[0] ?? '').' '.(string) $empleado->apellido_paterno);
+        return trim(($nombres[$posicion] ?? $nombres[0] ?? '').' '.(string) $empleado->apellido_paterno);
     }
 
     private function correoDe(Empleado $empleado): ?string
