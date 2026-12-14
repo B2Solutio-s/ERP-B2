@@ -41,6 +41,8 @@ class ExtraccionLeads
 
     private const MAXIMO_OBSERVACIONES = 1900;
 
+    private const NOTA_DEL_CV = 'Celular tomado de su CV (WhatsApp no lo comparte)';
+
     private function disco()
     {
         return Storage::disk('local');
@@ -186,8 +188,25 @@ class ExtraccionLeads
     private function importarLead(array $lead, array $trabajadores, WhatsappExtraccion $extraccion): array
     {
         $celular = $this->celular((string) ($lead['numero'] ?? ''));
+        $usuario = $this->usuario((string) ($lead['usuario'] ?? ''));
+
+        // Si WhatsApp no comparte su número, sirve el que la persona puso en su CV. Si ese número es de un trabajador
+        // (suele ser una referencia) se descarta, para no dejar fuera al postulante.
+        $delCv = false;
+
+        if ($celular === '') {
+            $celularCv = $this->celular((string) ($lead['numero_cv'] ?? ''));
+
+            if ($celularCv !== '' && ! in_array($this->clave($celularCv), $trabajadores, true)) {
+                $celular = $celularCv;
+                $delCv = true;
+            }
+        }
+
         $fila = [
             'celular' => $celular,
+            'del_cv' => $delCv,
+            'usuario' => $usuario,
             'perfil' => Str::limit((string) ($lead['nombre_perfil'] ?? ''), 60, ''),
             'mensajes' => count($lead['mensajes'] ?? []),
             'archivos' => count($this->archivosValidos($lead, $extraccion)),
@@ -195,15 +214,18 @@ class ExtraccionLeads
             'candidato_id' => null,
         ];
 
-        if ($celular === '') {
+        // Sin número visible se usa el nombre de usuario (@…), como ya se registra a mano en «Celular o usuario».
+        if ($celular === '' && $usuario === '') {
             return $fila + ['resultado' => 'sin_numero'];
         }
 
-        if (in_array($this->clave($celular), $trabajadores, true)) {
+        if ($celular !== '' && in_array($this->clave($celular), $trabajadores, true)) {
             return $fila + ['resultado' => 'trabajador'];
         }
 
-        $candidato = $this->buscarPorCelular($celular);
+        $porCelular = fn () => $celular !== '' ? $this->buscarPorCelular($celular) : null;
+        $porUsuario = fn () => $usuario !== '' ? $this->buscarPorUsuario($usuario) : null;
+        $candidato = $delCv ? ($porUsuario() ?? $porCelular()) : ($porCelular() ?? $porUsuario());
         $resultado = $candidato ? 'existente' : 'nuevo';
 
         if (! $candidato) {
@@ -212,9 +234,12 @@ class ExtraccionLeads
             $payload = $servicio->payload([
                 'fecha_gestion' => $primer->toDateString(),
                 'numero_celular' => $celular,
-                'observaciones' => $this->observaciones($lead, $primer, count($this->archivosValidos($lead, $extraccion))),
+                'usuario_whatsapp' => $usuario,
+                'observaciones' => $this->observaciones($lead, $primer, count($this->archivosValidos($lead, $extraccion)), $delCv),
             ]);
             $candidato = CandidatoReclutamiento::create($payload + ['fuente' => self::FUENTE]);
+        } else {
+            $this->completarContacto($candidato, $celular, $usuario, $delCv);
         }
 
         $fila['candidato_id'] = $candidato->id;
@@ -224,9 +249,13 @@ class ExtraccionLeads
     }
 
     /** Observaciones del candidato nuevo: de dónde vino, su nombre de perfil y lo que escribió. */
-    private function observaciones(array $lead, Carbon $primer, int $archivos): string
+    private function observaciones(array $lead, Carbon $primer, int $archivos, bool $delCv): string
     {
         $partes = ['WhatsApp '.$primer->format('d/m/Y H:i')];
+
+        if ($delCv) {
+            $partes[] = self::NOTA_DEL_CV;
+        }
 
         if (filled($lead['nombre_perfil'] ?? null)) {
             $partes[] = 'Perfil: '.$lead['nombre_perfil'];
@@ -336,6 +365,52 @@ class ExtraccionLeads
     private function clave(string $celular): string
     {
         return substr(preg_replace('/\D+/', '', $celular), -9);
+    }
+
+    public function usuario(string $valor): string
+    {
+        return app(GestionCandidatos::class)->usuarioWhatsapp($valor);
+    }
+
+    /** Candidato con ese usuario en su columna, o registrado antes con el usuario en «Celular o usuario». */
+    private function buscarPorUsuario(string $usuario): ?CandidatoReclutamiento
+    {
+        return CandidatoReclutamiento::query()
+            ->where(fn ($q) => $q->where('usuario_whatsapp', $usuario)
+                ->orWhereRaw('LOWER(TRIM(COALESCE(numero_celular, ""))) IN (?, ?)', [$usuario, ltrim($usuario, '@')]))
+            ->oldest('id')
+            ->first();
+    }
+
+    /**
+     * A un candidato que ya existía se le completa lo que falte para contactarlo (nunca se borra lo que tiene): el
+     * usuario si no lo tenía, y el celular si estaba vacío o si en su lugar habían anotado el usuario.
+     */
+    private function completarContacto(CandidatoReclutamiento $candidato, string $celular, string $usuario, bool $delCv): void
+    {
+        $cambios = [];
+        $actual = trim((string) $candidato->numero_celular);
+        $usuarioEnCelular = app(GestionCandidatos::class)->usuarioWhatsapp($actual);
+        $celularEsUsuario = $actual !== '' && ! preg_match('/\d{6,}/', $actual) && $usuarioEnCelular !== '';
+
+        if (blank($candidato->usuario_whatsapp) && ($usuario !== '' || $celularEsUsuario)) {
+            $cambios['usuario_whatsapp'] = $usuario !== '' ? $usuario : $usuarioEnCelular;
+        }
+
+        if ($celular !== '' && ($actual === '' || $celularEsUsuario)) {
+            $cambios['numero_celular'] = $celular;
+
+            if ($delCv) {
+                $cambios['observaciones'] = Str::limit(
+                    collect([$candidato->observaciones, self::NOTA_DEL_CV])->filter()->implode(' · '),
+                    self::MAXIMO_OBSERVACIONES,
+                );
+            }
+        }
+
+        if ($cambios) {
+            $candidato->update($cambios);
+        }
     }
 
     private function buscarPorCelular(string $celular): ?CandidatoReclutamiento

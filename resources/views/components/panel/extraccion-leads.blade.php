@@ -8,7 +8,7 @@ use Livewire\Component;
 
 /**
  * Extracción de leads del WhatsApp Business de RRHH: botón para que el bot cargue a Gestión de candidatos a quienes
- * escribieron (con sus CV), QR cuando la sesión de WhatsApp se cerró y resumen de cada extracción. Admin + GTH.
+ * escribieron (con sus CV), QR cuando la sesión de WhatsApp se cerró y resumen de cada extracción. Solo administrador.
  */
 new #[Layout('layouts.panel', ['title' => 'Extracción de leads'])] class extends Component
 {
@@ -31,7 +31,7 @@ new #[Layout('layouts.panel', ['title' => 'Extracción de leads'])] class extend
 
     private function exigirAcceso(): void
     {
-        abort_unless(Auth::user()?->esAdmin() || Auth::user()?->esGth(), 403);
+        abort_unless(Auth::user()?->esAdmin(), 403);
     }
 
     private function servicio(): ExtraccionLeads
@@ -63,6 +63,7 @@ new #[Layout('layouts.panel', ['title' => 'Extracción de leads'])] class extend
 
     public function verResumen(int $id): void
     {
+        $this->exigirAcceso();
         $this->resumenId = $id;
     }
 
@@ -248,7 +249,7 @@ new #[Layout('layouts.panel', ['title' => 'Extracción de leads'])] class extend
                             <div class="stat-tile"><p class="stat-tile-value">{{ $r->archivos }}</p><p class="stat-tile-label">Archivos guardados</p></div>
                             <div class="stat-tile"><p class="stat-tile-value">{{ $r->omitidos }}</p><p class="stat-tile-label">No se cargaron</p></div>
                         </div>
-                        <p class="text-xs text-slate-400">Se revisaron {{ $r->chats_revisados }} {{ $r->chats_revisados === 1 ? 'chat' : 'chats' }}. «No se cargaron»: contactos guardados en el celular, trabajadores de la empresa o personas que ocultan su número.</p>
+                        <p class="text-xs text-slate-400">Se revisaron {{ $r->chats_revisados }} {{ $r->chats_revisados === 1 ? 'chat' : 'chats' }}. «No se cargaron»: contactos guardados en el celular, trabajadores de la empresa o personas que ocultan su número y no tienen usuario. Si alguien oculta su número pero tiene usuario (@…), se registra con su usuario; y si envió su CV en PDF, el celular se toma de ahí.</p>
 
                         @if ($d['filas']->isEmpty())
                             <p class="text-sm text-slate-500">No había mensajes nuevos de postulantes en ese periodo.</p>
@@ -256,19 +257,20 @@ new #[Layout('layouts.panel', ['title' => 'Extracción de leads'])] class extend
                             <div class="overflow-x-auto">
                                 <table class="data-table">
                                     <thead>
-                                        <tr><th>Celular</th><th>Perfil de WhatsApp</th><th>Resultado</th><th class="text-right">Mensajes</th><th class="text-right">Documentos</th><th></th></tr>
+                                        <tr><th>Celular</th><th>Usuario</th><th>Perfil de WhatsApp</th><th>Resultado</th><th class="text-right">Mensajes</th><th class="text-right">Documentos</th><th></th></tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($d['filas'] as $i => $f)
                                             <tr wire:key="el-fila-{{ $i }}">
-                                                <td class="font-medium">{{ $f['celular'] ?: 'Número oculto' }}</td>
+                                                <td class="font-medium">{{ $f['celular'] ?: 'Oculto' }}@if ($f['del_cv'] ?? false) <span class="text-xs font-normal text-slate-400">(del CV)</span>@endif</td>
+                                                <td>{{ ($f['usuario'] ?? '') ?: '—' }}</td>
                                                 <td>{{ $f['perfil'] ?: '—' }}</td>
                                                 <td>
                                                     @switch($f['resultado'])
                                                         @case('nuevo') <x-ui.badge color="green">Nuevo</x-ui.badge> @break
                                                         @case('existente') <x-ui.badge color="slate">Ya registrado</x-ui.badge> @break
                                                         @case('trabajador') <x-ui.badge color="amber">Es trabajador</x-ui.badge> @break
-                                                        @default <x-ui.badge color="amber">Sin número</x-ui.badge>
+                                                        @default <x-ui.badge color="amber">Sin número ni usuario</x-ui.badge>
                                                     @endswitch
                                                 </td>
                                                 <td class="text-right">{{ $f['mensajes'] }}</td>

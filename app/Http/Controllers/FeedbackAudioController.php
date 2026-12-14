@@ -16,7 +16,7 @@ class FeedbackAudioController extends Controller
 {
     private function autorizar(Empleado $empleado, string $clave): array
     {
-        abort_unless(Auth::user()?->esAdmin() || Auth::user()?->esGth(), 403);
+        abort_unless(Auth::user()?->esAdmin(), 403);
 
         $empleado->load('periodosContrato');
         $calendario = app(CalendarioFeedback::class);

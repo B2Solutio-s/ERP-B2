@@ -24,7 +24,7 @@ class GestionCandidatos
 {
     public const CAMPOS = [
         'mes', 'fecha_gestion', 'agente_reclutador', 'area', 'puesto', 'campana', 'cargo', 'dni_ce', 'edad',
-        'nombres', 'apellidos', 'numero_celular', 'distrito', 'observaciones',
+        'nombres', 'apellidos', 'numero_celular', 'usuario_whatsapp', 'distrito', 'observaciones',
         'tipificacion', 'subtipificacion_rechazo',
         'aceptacion_entrevista', 'fecha_entrevista', 'hora_entrevista', 'asistio_entrevista',
         'fecha_reprogramada', 'asistio_entrevista_reprogramada',
@@ -215,13 +215,22 @@ class GestionCandidatos
         }
 
         $payload['edad'] = $payload['edad'] === null ? null : min(99, max(0, (int) $payload['edad']));
+        $payload['usuario_whatsapp'] = $this->usuarioWhatsapp((string) ($payload['usuario_whatsapp'] ?? '')) ?: null;
 
         return $payload;
     }
 
+    /** «Kim.Rodriguez» / «@kim.rodriguez» → «@kim.rodriguez»; vacío si no tiene forma de usuario de WhatsApp. */
+    public function usuarioWhatsapp(string $valor): string
+    {
+        $valor = mb_strtolower(ltrim(trim($valor), '@'));
+
+        return preg_match('/^[a-z0-9._]{3,35}$/', $valor) ? '@'.$valor : '';
+    }
+
     public function sinDatosDePersona(array $fila): bool
     {
-        foreach (['dni_ce', 'nombres', 'apellidos', 'numero_celular'] as $campo) {
+        foreach (['dni_ce', 'nombres', 'apellidos', 'numero_celular', 'usuario_whatsapp'] as $campo) {
             if (trim((string) ($fila[$campo] ?? '')) !== '') {
                 return false;
             }
@@ -268,7 +277,7 @@ class GestionCandidatos
     /** Solo se elimina un registro huérfano: sin datos de persona ni avance en el proceso. */
     public function eliminable(CandidatoReclutamiento $c): bool
     {
-        return $this->sinDatosDePersona($c->only(['dni_ce', 'nombres', 'apellidos', 'numero_celular']))
+        return $this->sinDatosDePersona($c->only(['dni_ce', 'nombres', 'apellidos', 'numero_celular', 'usuario_whatsapp']))
             && ! $c->apto
             && ! $this->graduado($c)
             && ! OnboardingInvitation::where('reclutamiento_candidato_id', $c->id)->exists();
