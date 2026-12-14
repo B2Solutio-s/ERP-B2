@@ -3,15 +3,55 @@
 namespace App\Services;
 
 use App\Mail\InvitacionIntercambioRegalos;
+use App\Models\Ajuste;
 use App\Models\Empleado;
 use App\Models\IntercambioRegalo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 class IntercambioRegalos
 {
     /** Trabajadores que en la lista usan su segundo nombre: 17 = Telmo José Octavio Vilchez → «José Vilchez». */
     private const NOMBRE_PREFERIDO = [17 => 1];
+
+    /** Trabajadores que en la lista usan el apellido materno: 26 = Francescoli Mantarí Castro → «Francescoli Castro». */
+    private const USA_APELLIDO_MATERNO = [26];
+
+    /** Ajuste del registro de ideas: «abierto», «cerrado» o la fecha y hora (ISO 8601) hasta la que está abierto. */
+    public const CLAVE_REGISTRO = 'intercambio_registro';
+
+    public function registroAbierto(): bool
+    {
+        $valor = Ajuste::obtener(self::CLAVE_REGISTRO, 'abierto');
+
+        return match ($valor) {
+            'abierto' => true,
+            'cerrado' => false,
+            default => now()->lessThanOrEqualTo(Carbon::parse($valor)),
+        };
+    }
+
+    /** @return array{abierto: bool, hasta: ?string} «hasta» solo cuando hay un cierre programado que aún no llega. */
+    public function estadoRegistro(): array
+    {
+        $valor = Ajuste::obtener(self::CLAVE_REGISTRO, 'abierto');
+        $abierto = $this->registroAbierto();
+
+        return [
+            'abierto' => $abierto,
+            'hasta' => $abierto && $valor !== 'abierto'
+                ? Carbon::parse($valor)->timezone('America/Lima')->locale('es')->translatedFormat('l j \\d\\e F, H:i')
+                : null,
+        ];
+    }
+
+    /** Reactivar deja el registro abierto sin fecha de cierre, hasta que Administración lo cierre. */
+    public function cambiarRegistro(bool $abierto): void
+    {
+        Ajuste::guardar(self::CLAVE_REGISTRO, $abierto ? 'abierto' : 'cerrado');
+    }
 
     public function trabajadores()
     {
@@ -53,8 +93,14 @@ class IntercambioRegalos
             ->get()
             ->keyBy('empleado_id');
 
+        // Orden por el apellido que se muestra en la lista.
+        $trabajadores = $trabajadores
+            ->sortBy(fn (Empleado $empleado) => Str::ascii(mb_strtoupper($this->apellidoParaLista($empleado).' '.$empleado->nombres)))
+            ->values();
+
         return [
             'enlace_lista' => $this->enlacePublico(),
+            'registro' => $this->estadoRegistro(),
             'trabajadores' => $trabajadores->map(function (Empleado $empleado) use ($guardados) {
                 $registro = $guardados->get($empleado->id);
                 return [
@@ -113,7 +159,12 @@ class IntercambioRegalos
         // Excepción: quien se identifica con su segundo nombre (id => posición del nombre a mostrar).
         $posicion = self::NOMBRE_PREFERIDO[$empleado->id] ?? 0;
 
-        return trim(($nombres[$posicion] ?? $nombres[0] ?? '').' '.(string) $empleado->apellido_paterno);
+        return trim(($nombres[$posicion] ?? $nombres[0] ?? '').' '.$this->apellidoParaLista($empleado));
+    }
+
+    private function apellidoParaLista(Empleado $empleado): string
+    {
+        return (string) (in_array($empleado->id, self::USA_APELLIDO_MATERNO, true) ? $empleado->apellido_materno : $empleado->apellido_paterno);
     }
 
     private function correoDe(Empleado $empleado): ?string

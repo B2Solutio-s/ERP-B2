@@ -14,6 +14,6 @@ new #[Layout('layouts.panel', ['title' => 'Intercambio de regalos'])] class exte
 ?>
 
 <div>
-    <div id="intercambio-regalos" data-modo="admin" data-datos-url="{{ route('intercambio.admin.datos') }}" data-correos-url="{{ route('intercambio.admin.correos') }}" wire:ignore></div>
+    <div id="intercambio-regalos" data-modo="admin" data-datos-url="{{ route('intercambio.admin.datos') }}" data-correos-url="{{ route('intercambio.admin.correos') }}" data-registro-url="{{ route('intercambio.admin.registro') }}" wire:ignore></div>
     @vite('resources/js/intercambio-regalos.jsx')
 </div>

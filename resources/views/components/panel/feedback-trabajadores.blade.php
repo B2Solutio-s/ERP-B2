@@ -39,7 +39,7 @@ new #[Layout('layouts.panel', ['title' => 'Feedback de trabajadores'])] class ex
 
     private function exigirAcceso(): void
     {
-        abort_unless(Auth::user()?->esAdmin() || Auth::user()?->esGth(), 403);
+        abort_unless(Auth::user()?->esAdmin(), 403);
     }
 
     private function calendario(): CalendarioFeedback
@@ -363,7 +363,7 @@ new #[Layout('layouts.panel', ['title' => 'Feedback de trabajadores'])] class ex
                         <div class="feedback-dialogo-sala">
                             <div>
                                 <h3>Sala de grabación</h3>
-                                <p>Abre el enlace desde un celular. Requiere iniciar sesión como Admin o GTH.</p>
+                                <p>Abre el enlace desde un celular. Requiere iniciar sesión como administrador.</p>
                             </div>
                             <a href="{{ $this->urlSala($seleccionado['empleado']->id, $clave) }}" target="_blank" rel="noopener" class="feedback-boton-sala">{{ $actual['registro']?->audio_ruta ? 'Abrir sala' : 'Abrir sala de grabación' }}</a>
                         </div>

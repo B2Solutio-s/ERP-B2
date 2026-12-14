@@ -18,6 +18,7 @@ class CandidatoReclutamientoObserver
         'nombres' => 'Nombres',
         'apellidos' => 'Apellidos',
         'numero_celular' => 'Celular / usuario',
+        'usuario_whatsapp' => 'Usuario de WhatsApp',
         'edad' => 'Edad',
         'distrito' => 'Distrito',
         'observaciones' => 'Observaciones',

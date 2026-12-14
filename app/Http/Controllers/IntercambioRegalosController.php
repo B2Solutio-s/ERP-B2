@@ -37,6 +37,10 @@ class IntercambioRegalosController extends Controller
 
     public function identificar(Request $request, IntercambioRegalos $intercambio)
     {
+        if (! $intercambio->registroAbierto()) {
+            return $this->registroCerrado();
+        }
+
         $datos = $request->validate(['documento' => ['required', 'string', 'min:5', 'max:30']]);
         $empleado = $intercambio->buscarPorDocumento($datos['documento']);
         if (! $empleado) {
@@ -52,6 +56,10 @@ class IntercambioRegalosController extends Controller
 
     public function guardar(Request $request, IntercambioRegalos $intercambio)
     {
+        if (! $intercambio->registroAbierto()) {
+            return $this->registroCerrado();
+        }
+
         $datos = $request->validate([
             'documento' => ['required', 'string', 'min:5', 'max:30'],
             'opciones' => ['required', 'array', 'size:3'],
@@ -90,6 +98,21 @@ class IntercambioRegalosController extends Controller
 
         return response()->json(array_merge($intercambio->datos(), ['correos' => $intercambio->resumenCorreos()]))
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function cambiarRegistro(Request $request, IntercambioRegalos $intercambio)
+    {
+        abort_unless(Auth::user()?->esAdmin(), 403);
+
+        $datos = $request->validate(['abierto' => ['required', 'boolean']]);
+        $intercambio->cambiarRegistro((bool) $datos['abierto']);
+
+        return response()->json(['registro' => $intercambio->estadoRegistro()])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function registroCerrado()
+    {
+        return response()->json(['message' => 'El registro de ideas de regalo ya está cerrado.'], 403);
     }
 
     public function enviarCorreos(IntercambioRegalos $intercambio)

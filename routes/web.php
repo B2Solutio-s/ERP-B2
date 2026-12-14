@@ -87,6 +87,7 @@ Route::livewire('/panel/registro-ingresos', 'panel.registro-ingresos')->name('re
 Route::livewire('/panel/feedback-trabajadores', 'panel.feedback-trabajadores')->name('feedback-trabajadores')->middleware('auth');
 Route::livewire('/panel/intercambio-regalos', 'panel.intercambio-regalos')->name('intercambio.admin')->middleware('auth');
 Route::get('/panel/intercambio-regalos/datos', [IntercambioRegalosController::class, 'datosAdmin'])->name('intercambio.admin.datos')->middleware('auth');
+Route::post('/panel/intercambio-regalos/registro', [IntercambioRegalosController::class, 'cambiarRegistro'])->name('intercambio.admin.registro')->middleware('auth');
 Route::post('/panel/intercambio-regalos/correos', [IntercambioRegalosController::class, 'enviarCorreos'])->name('intercambio.admin.correos')->middleware(['auth', 'throttle:1,5']);
 Route::livewire('/alta/feedback/login', 'auth.login-form')->name('feedback.login')->middleware('guest');
 Route::get('/alta/feedback/audio/{registro}', [FeedbackAudioController::class, 'escuchar'])->name('feedback.audio')->middleware('auth');

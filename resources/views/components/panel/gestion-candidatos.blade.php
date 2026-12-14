@@ -372,6 +372,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
             'f.nombres' => ['nullable', 'string', 'max:120'],
             'f.apellidos' => ['nullable', 'string', 'max:120'],
             'f.numero_celular' => ['nullable', 'string', 'max:60'],
+            'f.usuario_whatsapp' => ['nullable', 'string', 'max:40', 'regex:/^@?[A-Za-z0-9._]{3,35}$/'],
             'f.distrito' => ['nullable', 'string', 'max:80'],
             'f.observaciones' => ['nullable', 'string', 'max:2000'],
             'f.fecha_gestion' => ['nullable', 'date'],
@@ -382,7 +383,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
             'f.volver_a_llamar_hora' => ['nullable', 'date_format:H:i'],
         ], [], [
             'f.dni_ce' => 'DNI / C.E', 'f.edad' => 'edad', 'f.nombres' => 'nombres', 'f.apellidos' => 'apellidos',
-            'f.numero_celular' => 'celular', 'f.distrito' => 'distrito', 'f.observaciones' => 'observaciones',
+            'f.numero_celular' => 'celular', 'f.usuario_whatsapp' => 'usuario de WhatsApp', 'f.distrito' => 'distrito', 'f.observaciones' => 'observaciones',
             'f.fecha_gestion' => 'fecha de gestión', 'f.fecha_entrevista' => 'fecha de entrevista',
             'f.fecha_reprogramada' => 'fecha reprogramada', 'f.hora_entrevista' => 'hora de entrevista',
             'f.volver_a_llamar_fecha' => 'fecha para volver a llamar', 'f.volver_a_llamar_hora' => 'hora para volver a llamar',
@@ -593,7 +594,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
 
     private function coincide(CandidatoReclutamiento $c, string $buscado): bool
     {
-        $nombre = $this->normalizar($c->nombreCompleto().' '.$c->dni_ce);
+        $nombre = $this->normalizar($c->nombreCompleto().' '.$c->dni_ce.' '.$c->usuario_whatsapp);
         $telefono = preg_replace('/\D+/', '', (string) $c->numero_celular);
 
         foreach (array_filter(preg_split('/\s+/u', $this->normalizar(trim($buscado)))) as $palabra) {
@@ -918,7 +919,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                             <span class="badge badge-green shrink-0">WhatsApp</span>
                         @endif
                     </span>
-                    <span class="block truncate text-xs text-slate-500">{{ collect([$c->dni_ce ? 'DNI '.$c->dni_ce : null, $c->numero_celular, $c->distrito])->filter()->implode(' · ') ?: 'Sin datos de contacto' }}</span>
+                    <span class="block truncate text-xs text-slate-500">{{ collect([$c->dni_ce ? 'DNI '.$c->dni_ce : null, $c->numero_celular, $c->usuario_whatsapp, $c->distrito])->filter()->implode(' · ') ?: 'Sin datos de contacto' }}</span>
                 </span>
 
                 <span class="min-w-0">
@@ -1056,6 +1057,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                             <x-forms.field label="Nombres" name="f.nombres" live />
                             <x-forms.field label="Apellidos" name="f.apellidos" />
                             <x-forms.field label="Celular o usuario de WhatsApp" name="f.numero_celular" />
+                            <x-forms.field label="Usuario de WhatsApp (@)" name="f.usuario_whatsapp" class="gc-sin-mayusculas" />
                             <x-forms.select label="Distrito" name="f.distrito" :options="$fm['distritos']" />
                         </x-forms.section>
 
