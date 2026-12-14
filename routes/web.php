@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AsistenciaDescuento;
+use App\Http\Controllers\VistaDocumentoCandidatoController;
 use App\Models\CandidatoDocumento;
 use App\Models\EmpleadoDocumentoCese;
 use App\Models\EmpleadoDocumentoContrato;
@@ -99,6 +100,8 @@ Route::get('/panel/registro-ingresos/documentos/{documento}', function (Candidat
 
     return Storage::disk('local')->response($documento->ruta, $documento->nombre_original);
 })->name('registro-ingresos.documento')->middleware('auth');
+
+Route::get('/panel/gestion-candidatos/documentos/{documento}/ver', VistaDocumentoCandidatoController::class)->name('gestion-candidatos.ver-documento')->middleware('auth');
 
 Route::get('/panel/seguimiento/documentos/{registro}', function (App\Models\SeguimientoRegistro $registro) {
     abort_unless(Auth::user()->esAdmin() || Auth::user()->esGth(), 403);

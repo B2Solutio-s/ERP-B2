@@ -340,6 +340,7 @@ class ExtraccionLeads
                 'titulo' => 'CV '.($i + 1),
                 'nombre' => $d->nombre_original,
                 'esImagen' => str_starts_with((string) $d->mime_type, 'image/'),
+                'esWord' => in_array(Str::lower(pathinfo($d->ruta, PATHINFO_EXTENSION)), ['doc', 'docx'], true),
                 'tamano' => $d->tamano ? max(1, (int) round($d->tamano / 1024)).' KB' : '',
                 'fecha' => $d->created_at?->copy()->timezone('America/Lima')->format('d/m/Y H:i'),
             ])

@@ -1124,6 +1124,18 @@
         @apply flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl;
     }
 
+    .gc-visor {
+        @apply fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 p-4;
+    }
+
+    .gc-visor-panel {
+        @apply flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl;
+    }
+
+    .gc-visor-cuerpo {
+        @apply min-h-0 flex-1 overflow-auto bg-slate-100;
+    }
+
     .gc-drawer-body {
         @apply min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5;
     }
