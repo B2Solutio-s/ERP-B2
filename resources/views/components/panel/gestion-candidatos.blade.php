@@ -42,6 +42,9 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
     /** Registro abierto en el panel lateral. */
     public bool $abierto = false;
 
+    /** Archivo de WhatsApp que se está viendo sobre el panel. */
+    public ?int $visorId = null;
+
     public ?int $candidatoId = null;
 
     /** @var array<string, string> */
@@ -289,6 +292,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
 
     private function reiniciarPanel(): void
     {
+        $this->visorId = null;
         $this->resetErrorBag();
         $this->reset('candidatoId', 'soloLectura', 'bloqueadoPor', 'aviso', 'duplicadoId', 'llamadaAbierta', 'llamadaAviso');
         $this->ll = [];
@@ -341,8 +345,25 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
         $this->abierto = true;
     }
 
+    public function verArchivo(int $id): void
+    {
+        $this->visorId = $id;
+    }
+
+    public function cerrarVisor(): void
+    {
+        $this->visorId = null;
+    }
+
     public function cerrar(): void
     {
+        // Con un archivo a la vista, «Esc» cierra solo el archivo y no el registro.
+        if ($this->visorId) {
+            $this->cerrarVisor();
+
+            return;
+        }
+
         $this->soltarBloqueo();
         $this->reiniciarPanel();
         $this->abierto = false;
@@ -1136,7 +1157,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                             <h3 class="form-section-title mb-3">Archivos de WhatsApp</h3>
                             <div class="grid gap-2 sm:grid-cols-2">
                                 @foreach ($d['archivosWhatsapp'] as $archivo)
-                                    <a href="{{ route('registro-ingresos.documento', $archivo['id']) }}" target="_blank" rel="noopener" wire:key="wa-doc-{{ $archivo['id'] }}" class="gc-archivo">
+                                    <button type="button" wire:click="verArchivo({{ $archivo['id'] }})" wire:key="wa-doc-{{ $archivo['id'] }}" class="gc-archivo text-left">
                                         @if ($archivo['esImagen'])
                                             <svg class="h-5 w-5 shrink-0 text-emerald-600" viewBox="0 0 16 16" fill="currentColor" aria-label="Imagen" role="img">
                                                 <path d="M.002 3a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2zm1 9v1a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71-2.66-1.772a.5.5 0 0 0-.63.062zm5-6.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0"/>
@@ -1150,7 +1171,7 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
                                             <span class="block font-semibold text-slate-800">{{ $archivo['titulo'] }}</span>
                                             <span class="block truncate text-xs text-slate-500">{{ $archivo['nombre'] }} · {{ $archivo['tamano'] }}</span>
                                         </span>
-                                    </a>
+                                    </button>
                                 @endforeach
                             </div>
                         </section>
@@ -1195,6 +1216,26 @@ new #[Layout('layouts.panel', ['title' => 'Gestión de candidatos'])] class exte
 
                     @if ($ac && $ac['eliminable'] && ! $soloLectura)
                         <button type="button" wire:click="eliminar" wire:confirm="¿Eliminar este registro vacío?" class="gc-btn gc-btn-danger ml-auto">Eliminar</button>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- Visor de archivos: el CV se lee sin salir del ERP ni descargarlo --}}
+    @if ($abierto && $visorId && ($ver = collect($d['archivosWhatsapp'])->firstWhere('id', $visorId)))
+        <div class="gc-visor" wire:key="gc-visor-{{ $ver['id'] }}" wire:click.self="cerrarVisor">
+            <div class="gc-visor-panel" role="dialog" aria-modal="true" aria-label="Vista del archivo">
+                <div class="flex shrink-0 items-center gap-3 border-b border-slate-200 px-5 py-3">
+                    <p class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{{ $ver['titulo'] }} · {{ $ver['nombre'] }}</p>
+                    <a href="{{ route('registro-ingresos.documento', $ver['id']) }}" download="{{ $ver['nombre'] }}" class="gc-btn gc-btn-ghost">Descargar</a>
+                    <button type="button" wire:click="cerrarVisor" class="gc-btn gc-btn-ghost">Cerrar ✕</button>
+                </div>
+                <div class="gc-visor-cuerpo" wire:ignore>
+                    @if ($ver['esImagen'])
+                        <img src="{{ route('gestion-candidatos.ver-documento', $ver['id']) }}" alt="{{ $ver['nombre'] }}" class="mx-auto max-w-full">
+                    @else
+                        <iframe src="{{ route('gestion-candidatos.ver-documento', $ver['id']) }}" title="{{ $ver['nombre'] }}" class="h-full w-full border-0 bg-white" @if ($ver['esWord']) sandbox @endif></iframe>
                     @endif
                 </div>
             </div>
